@@ -16,9 +16,18 @@ async function telegramCall<T>(method: string, body: FormData | Record<string, u
   return payload.result as T;
 }
 
+interface TelegramFile {
+  file_id: string;
+  file_unique_id: string;
+  file_size?: number;
+  mime_type?: string;
+}
+
 export interface TelegramDocument {
   message_id: number;
-  document: { file_id: string; file_unique_id: string; file_size?: number; mime_type?: string };
+  document?: TelegramFile;
+  sticker?: TelegramFile;
+  photo?: TelegramFile[];
 }
 
 export async function uploadTelegramPhoto(productId: string, image: Blob) {
@@ -26,8 +35,17 @@ export async function uploadTelegramPhoto(productId: string, image: Blob) {
   const form = new FormData();
   form.set("chat_id", channelId);
   form.set("caption", `product:${productId}`);
+  form.set("disable_content_type_detection", "true");
   form.set("document", image, `${productId}.webp`);
   return telegramCall<TelegramDocument>("sendDocument", form);
+}
+
+export function getTelegramFile(message: TelegramDocument): TelegramFile {
+  const file = message.document ?? message.sticker ?? message.photo?.at(-1);
+  if (!file?.file_id || !file.file_unique_id) {
+    throw new Error("Telegram upload response did not contain a supported file");
+  }
+  return file;
 }
 
 export async function downloadTelegramFile(fileId: string) {
