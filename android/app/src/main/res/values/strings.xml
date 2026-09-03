@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Price Pocket</string>
+    <string name="title_activity_main">Price Pocket</string>
+    <string name="package_name">com.earsongchay.groceryprice</string>
+    <string name="custom_url_scheme">com.earsongchay.groceryprice</string>
+</resources>

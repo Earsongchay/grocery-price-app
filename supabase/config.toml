@@ -1,0 +1,19 @@
+project_id = "grocery-price-app"
+
+[functions.bootstrap-store]
+verify_jwt = true
+
+[functions.create-store-invite]
+verify_jwt = true
+
+[functions.accept-store-invite]
+verify_jwt = true
+
+[functions.upload-product-photo]
+verify_jwt = true
+
+[functions.download-product-photo]
+verify_jwt = true
+
+[functions.delete-product-photo]
+verify_jwt = true

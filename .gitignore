@@ -1,0 +1,15 @@
+node_modules/
+.next/
+out/
+android/.gradle/
+android/app/build/
+android/local.properties
+.env
+.env.local
+.env.*.local
+coverage/
+*.log
+*.tsbuildinfo
+.DS_Store
+*.jks
+*.keystore
