@@ -159,6 +159,7 @@ function ProductForm({ product, barcode, navigate }: { product?: Product; barcod
   const [photo, setPhoto] = useState<PreparedImage | null>(null);
   const [photoPreview, setPhotoPreview] = useState("");
   const [saving, setSaving] = useState(false);
+  const [scanningBarcode, setScanningBarcode] = useState(false);
   const update = <K extends keyof ProductDraft>(key: K, value: ProductDraft[K]) => setDraft((current) => ({ ...current, [key]: value }));
   const selectPhoto = async (file?: File) => {
     if (!file) return;
@@ -168,6 +169,22 @@ function ProductForm({ product, barcode, navigate }: { product?: Product; barcod
       if (photoPreview) URL.revokeObjectURL(photoPreview);
       setPhotoPreview(URL.createObjectURL(prepared.blob));
     } catch (photoError) { setError(photoError instanceof Error ? photoError.message : "Could not prepare photo"); }
+  };
+  const fillBarcodeFromScanner = async () => {
+    setScanningBarcode(true);
+    setError("");
+    try {
+      const scanned = await scanBarcode();
+      if (!scanned) {
+        setError("No barcode was detected. Try again or enter it manually.");
+        return;
+      }
+      update("barcode", scanned);
+    } catch (scanError) {
+      setError(scanError instanceof Error ? scanError.message : "Could not scan barcode");
+    } finally {
+      setScanningBarcode(false);
+    }
   };
   const submit = async () => {
     const parsed = productDraftSchema.safeParse(draft);
@@ -197,7 +214,7 @@ function ProductForm({ product, barcode, navigate }: { product?: Product; barcod
         <label><span>Product name</span><input autoFocus={!product} value={draft.name} onChange={(event) => update("name", event.target.value)} placeholder="e.g. Coca-Cola 330ml" /></label>
         <label className="price-input"><span>Selling price</span><div><input type="number" inputMode="numeric" value={draft.priceKhr || ""} onChange={(event) => update("priceKhr", Number(event.target.value))} placeholder="0" /><b>៛</b></div></label>
         <div className="form-grid">
-          <label><span>Barcode</span><div className="input-action"><input value={draft.barcode} onChange={(event) => update("barcode", event.target.value)} placeholder="Optional" /><Barcode size={18} /></div></label>
+          <label><span>Barcode</span><div className="input-action"><input value={draft.barcode} onChange={(event) => update("barcode", event.target.value)} placeholder="Optional" /><button type="button" disabled={scanningBarcode} onClick={() => void fillBarcodeFromScanner()} aria-label="Scan barcode">{scanningBarcode ? <RefreshCw className="spinner" size={18} /> : <Barcode size={18} />}</button></div></label>
           <label><span>Item code</span><input value={draft.itemCode} onChange={(event) => update("itemCode", event.target.value)} placeholder="Optional" /></label>
         </div>
         <label><span>Category</span><select value={draft.category} onChange={(event) => update("category", event.target.value)}><option value="">Uncategorized</option><option>Drinks</option><option>Noodles</option><option>Dairy</option><option>Snacks</option><option>Household</option></select></label>

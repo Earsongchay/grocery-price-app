@@ -229,8 +229,9 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .price-input b { margin-left: -43px; font-size: 20px; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
 .input-action { position: relative; }
-.input-action svg { position: absolute; right: 12px; top: 14px; color: var(--green); }
-.input-action input { padding-right: 36px; }
+.input-action button { position: absolute; right: 4px; top: 4px; width: 38px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 10px; color: var(--green); background: #edf2e8; cursor: pointer; }
+.input-action button:disabled { opacity: .55; }
+.input-action input { padding-right: 48px; }
 .form-error { margin: 14px 0 0; padding: 10px 12px; border-radius: 10px; color: var(--danger); background: #fff0ed; font-size: 11px; }
 .offline-save-note { padding: 0 30px; color: var(--muted); text-align: center; font-size: 9px; }
 
