@@ -21,20 +21,25 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     const supabase = getSupabaseClient();
     const { data, error } = await supabase
       .from("store_members")
-      .select("store_id,role,stores(name),profiles!store_members_user_id_fkey(display_name)")
+      .select("store_id,role,stores(name)")
       .eq("user_id", activeSession.user.id)
       .limit(1)
       .maybeSingle();
     if (error) throw error;
     if (!data) { setStore(null); return; }
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("display_name")
+      .eq("user_id", activeSession.user.id)
+      .maybeSingle();
+    if (profileError) throw profileError;
     const storeRelation = data.stores as unknown as { name: string } | null;
-    const profileRelation = data.profiles as unknown as { display_name: string } | null;
     setStore({
       storeId: data.store_id,
       storeName: storeRelation?.name ?? "My Grocery",
       role: data.role as StoreRole,
       userId: activeSession.user.id,
-      displayName: profileRelation?.display_name ?? activeSession.user.email ?? "Member",
+      displayName: profile?.display_name ?? activeSession.user.email ?? "Member",
       demo: false,
     });
   }, []);
@@ -103,9 +108,19 @@ function StoreSetup({ session, onComplete }: { session: Session; onComplete: () 
   const [busy, setBusy] = useState(false);
   const invoke = async (functionName: string, body: object) => {
     setBusy(true); setError("");
-    const { error: invokeError } = await supabase.functions.invoke(functionName, { body });
-    if (invokeError) setError(invokeError.message); else await onComplete();
-    setBusy(false);
+    try {
+      const { error: invokeError } = await supabase.functions.invoke(functionName, { body });
+      if (invokeError) {
+        const context = await invokeError.context?.json?.().catch(() => null) as { error?: string } | null;
+        setError(context?.error ?? invokeError.message);
+      } else {
+        await onComplete();
+      }
+    } catch (invokeError) {
+      setError(invokeError instanceof Error ? invokeError.message : "Could not connect the store");
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <main className="screen setup-screen">
