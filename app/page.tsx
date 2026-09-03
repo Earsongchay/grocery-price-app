@@ -228,14 +228,13 @@ function ProductForm({ product, barcode, navigate }: { product?: Product; barcod
 
 function Scanner({ navigate }: { navigate: (screen: Screen) => void }) {
   const { products } = useProducts();
-  const example = products.find((product) => product.barcode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const scan = async () => {
     setBusy(true); setError("");
     try {
       const value = await scanBarcode();
-      if (!value) { if (example) navigate({ name: "detail", productId: example.id }); return; }
+      if (!value) return;
       const match = products.find((product) => product.barcode === value && product.status === "ACTIVE");
       navigate(match ? { name: "detail", productId: match.id } : { name: "form", barcode: value });
     } catch (scanError) { setError(scanError instanceof Error ? scanError.message : "Could not scan barcode"); }
@@ -250,7 +249,7 @@ function Scanner({ navigate }: { navigate: (screen: Screen) => void }) {
       <div className="scanner-bottom">
         {error && <p className="scanner-error">{error}</p>}
         <button className="demo-scan" disabled={busy} onClick={scan}><Barcode size={18} /> {busy ? "Opening camera…" : "Scan with camera"}</button>
-        <button className="manual-code">Enter barcode manually</button>
+        <button className="manual-code" onClick={() => navigate({ name: "form" })}>Enter barcode manually</button>
       </div>
     </main>
   );
