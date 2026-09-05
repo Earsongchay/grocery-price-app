@@ -15,6 +15,7 @@ interface ProductStoreValue {
   products: Product[];
   saveProduct: (draft: ProductDraft, id?: string) => Promise<Product>;
   archiveProduct: (id: string) => void;
+  setProductPhoto: (id: string, sha256: string, version: number) => void;
   ready: boolean;
 }
 
@@ -104,10 +105,18 @@ export function ProductStoreProvider({ children }: { children: React.ReactNode }
         mutationId, storeId: store.storeId, productId: created.id,
         operation: id ? "UPDATE" : "CREATE", payload, createdAt: now,
       });
-      setProducts((current) => current.map((item) => item.id === created.id ? { ...item, syncState: synced ? "SYNCED" : "PENDING" } : item));
+      const syncState: Product["syncState"] = synced ? "SYNCED" : "PENDING";
+      setProducts((current) => current.map((item) => item.id === created.id ? { ...item, syncState } : item));
+      return { ...created, syncState };
     }
     return created;
   }, [store]);
+
+  const setProductPhoto = useCallback((id: string, sha256: string, version: number) => {
+    setProducts((current) => current.map((product) => product.id === id
+      ? { ...product, photoSha256: sha256, photoVersion: version }
+      : product));
+  }, []);
 
   const archiveProduct = useCallback((id: string) => {
     setProducts((current) =>
@@ -126,7 +135,7 @@ export function ProductStoreProvider({ children }: { children: React.ReactNode }
     }
   }, [store]);
 
-  const value = useMemo(() => ({ products, saveProduct, archiveProduct, ready }), [products, saveProduct, archiveProduct, ready]);
+  const value = useMemo(() => ({ products, saveProduct, archiveProduct, setProductPhoto, ready }), [products, saveProduct, archiveProduct, setProductPhoto, ready]);
   return <ProductStore.Provider value={value}>{children}</ProductStore.Provider>;
 }
 

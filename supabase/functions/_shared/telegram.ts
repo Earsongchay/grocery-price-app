@@ -11,8 +11,8 @@ async function telegramCall<T>(method: string, body: FormData | Record<string, u
     ? { method: "POST", body }
     : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
   const response = await fetch(`https://api.telegram.org/bot${token}/${method}`, init);
-  const payload = await response.json();
-  if (!response.ok || !payload.ok) throw new Error(`Telegram ${method} failed`);
+  const payload = await response.json() as { ok?: boolean; result?: T; description?: string };
+  if (!response.ok || !payload.ok) throw new Error(`Telegram ${method} failed: ${payload.description ?? `HTTP ${response.status}`}`);
   return payload.result as T;
 }
 

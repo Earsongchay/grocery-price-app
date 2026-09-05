@@ -10,6 +10,8 @@ import {
   ChevronRight,
   Clock3,
   Download,
+  Images,
+  Languages,
   LogOut,
   MoreHorizontal,
   PackagePlus,
@@ -18,6 +20,7 @@ import {
   Search,
   SlidersHorizontal,
   Store,
+  Trash2,
   UserPlus,
   Wifi,
   X,
@@ -32,6 +35,7 @@ import { getSupabaseClient, isSupabaseConfigured } from "@/infrastructure/supaba
 import { shareProductCsv } from "@/features/backup/export";
 import { prepareProductImage, type PreparedImage } from "@/features/photos/image-processor";
 import { useProductPhoto } from "@/features/photos/use-product-photo";
+import { LanguageProvider, useLanguage, type MessageKey } from "@/features/i18n/language";
 
 type Screen = { name: "home" } | { name: "detail"; productId: string } | { name: "form"; productId?: string; barcode?: string } | { name: "scanner" } | { name: "history"; productId: string } | { name: "settings" };
 
@@ -40,6 +44,10 @@ const categoryEmoji: Record<string, string> = {
   Noodles: "🍜",
   Dairy: "🥛",
   Snacks: "🍪",
+};
+
+const categoryMessage: Record<string, MessageKey> = {
+  Drinks: "drinks", Noodles: "noodles", Dairy: "dairy", Snacks: "snacks", Household: "household",
 };
 
 function ProductThumb({ product, large = false }: { product: Product; large?: boolean }) {
@@ -53,6 +61,7 @@ function ProductThumb({ product, large = false }: { product: Product; large?: bo
 
 function Home({ navigate }: { navigate: (screen: Screen) => void }) {
   const { products } = useProducts();
+  const { t } = useLanguage();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All");
   const categories = ["All", ...Array.from(new Set(products.flatMap((product) => product.category ? [product.category] : [])))];
@@ -68,86 +77,90 @@ function Home({ navigate }: { navigate: (screen: Screen) => void }) {
     <main className="screen home-screen">
       <header className="topbar">
         <div className="store-mark"><Store size={19} strokeWidth={2.2} /></div>
-        <div className="topbar-copy"><span>Your store</span><strong>Mom&apos;s Grocery</strong></div>
+        <div className="topbar-copy"><span>{t("yourStore")}</span><strong>Mom&apos;s Grocery</strong></div>
         <button className="icon-button" onClick={() => navigate({ name: "settings" })} aria-label="More options"><MoreHorizontal size={22} /></button>
       </header>
 
       <section className="hero-copy">
-        <p className="eyebrow">GOOD MORNING</p>
-        <h1>Find any price,<br /><em>right away.</em></h1>
+        <p className="eyebrow">{t("goodMorning")}</p>
+        <h1>{t("findPrice")}<br /><em>{t("rightAway")}</em></h1>
       </section>
 
       <div className="search-row">
         <label className="search-box">
           <Search size={20} />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search name, code or barcode" />
-          {query && <button onClick={() => setQuery("")} aria-label="Clear search"><X size={17} /></button>}
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("searchPlaceholder")} />
+          {query && <button onClick={() => setQuery("")} aria-label={t("clearSearch")}><X size={17} /></button>}
         </label>
-        <button className="scan-button" onClick={() => navigate({ name: "scanner" })} aria-label="Scan barcode"><Barcode size={24} /></button>
+        <button className="scan-button" onClick={() => navigate({ name: "scanner" })} aria-label={t("scanBarcode")}><Barcode size={24} /></button>
       </div>
 
-      <div className="sync-pill"><span className="sync-dot" /><Wifi size={13} /><span>Synced just now</span><RefreshCw size={12} /></div>
+      <div className="sync-pill"><span className="sync-dot" /><Wifi size={13} /><span>{t("synced")}</span><RefreshCw size={12} /></div>
 
       <section className="category-section">
-        <div className="section-heading"><h2>Categories</h2><button><SlidersHorizontal size={15} /> Manage</button></div>
+        <div className="section-heading"><h2>{t("categories")}</h2><button><SlidersHorizontal size={15} /> {t("manage")}</button></div>
         <div className="category-scroll">
           {categories.map((item) => (
             <button key={item} className={category === item ? "category-chip active" : "category-chip"} onClick={() => setCategory(item)}>
-              <span>{item === "All" ? "✦" : categoryEmoji[item] ?? "🛍️"}</span>{item}
+              <span>{item === "All" ? "✦" : categoryEmoji[item] ?? "🛍️"}</span>{item === "All" ? t("all") : categoryMessage[item] ? t(categoryMessage[item]) : item}
             </button>
           ))}
         </div>
       </section>
 
       <section className="products-section">
-        <div className="section-heading"><div><h2>{query ? "Search results" : "Products"}</h2><p>{filtered.length} items</p></div><button onClick={() => navigate({ name: "form" })}><Plus size={16} /> Add</button></div>
+        <div className="section-heading"><div><h2>{query ? t("searchResults") : t("products")}</h2><p>{t("items", { count: filtered.length })}</p></div><button onClick={() => navigate({ name: "form" })}><Plus size={16} /> {t("add")}</button></div>
         <div className="product-list">
           {filtered.map((product) => (
             <button className="product-row" key={product.id} onClick={() => navigate({ name: "detail", productId: product.id })}>
               <ProductThumb product={product} />
-              <span className="product-copy"><strong>{product.name}</strong><small>{product.itemCode ?? product.barcode ?? "No item code"} · {product.category ?? "Uncategorized"}</small></span>
+              <span className="product-copy"><strong>{product.name}</strong><small>{product.itemCode ?? product.barcode ?? t("noItemCode")} · {product.category ? (categoryMessage[product.category] ? t(categoryMessage[product.category]) : product.category) : t("uncategorized")}</small></span>
               <span className="product-price">{formatKhr(product.priceKhr)}</span>
               <ChevronRight size={18} className="chevron" />
             </button>
           ))}
           {!filtered.length && (
-            <div className="empty-state"><Search size={28} /><strong>No products found</strong><p>Try another name or scan the barcode.</p></div>
+            <div className="empty-state"><Search size={28} /><strong>{t("noProducts")}</strong><p>{t("noProductsHelp")}</p></div>
           )}
         </div>
       </section>
 
-      <button className="floating-add" onClick={() => navigate({ name: "form" })}><Plus size={24} /> Add product</button>
+      <button className="floating-add" onClick={() => navigate({ name: "form" })}><Plus size={24} /> {t("addProduct")}</button>
     </main>
   );
 }
 
 function Detail({ product, navigate }: { product: Product; navigate: (screen: Screen) => void }) {
+  const { t, language } = useLanguage();
   return (
     <main className="screen detail-screen">
       <header className="subbar">
         <button className="icon-button" onClick={() => navigate({ name: "home" })}><ArrowLeft size={22} /></button>
-        <span>Product details</span>
-        <button className="text-button" onClick={() => navigate({ name: "form", productId: product.id })}>Edit</button>
+        <span>{t("productDetails")}</span>
+        <button className="text-button" onClick={() => navigate({ name: "form", productId: product.id })}>{t("edit")}</button>
       </header>
       <section className="detail-hero">
         <ProductThumb product={product} large />
-        <p>{product.category ?? "Uncategorized"}</p>
+        <p>{product.category ? (categoryMessage[product.category] ? t(categoryMessage[product.category]) : product.category) : t("uncategorized")}</p>
         <h1>{product.name}</h1>
-        <div className="price-card"><span>Selling price</span><strong>{formatKhr(product.priceKhr)}</strong><small>per item</small></div>
+        <div className="price-card"><span>{t("sellingPrice")}</span><strong>{formatKhr(product.priceKhr)}</strong><small>{t("perItem")}</small></div>
       </section>
       <section className="detail-facts">
-        <div><span><Barcode size={17} /> Barcode</span><strong>{product.barcode ?? "Not added"}</strong></div>
-        <div><span><PackagePlus size={17} /> Item code</span><strong>{product.itemCode ?? "Not added"}</strong></div>
-        <button onClick={() => navigate({ name: "history", productId: product.id })}><span><Clock3 size={17} /> Price history</span><strong>View changes <ChevronRight size={17} /></strong></button>
+        <div><span><Barcode size={17} /> {t("barcode")}</span><strong>{product.barcode ?? t("notAdded")}</strong></div>
+        <div><span><PackagePlus size={17} /> {t("itemCode")}</span><strong>{product.itemCode ?? t("notAdded")}</strong></div>
+        <button onClick={() => navigate({ name: "history", productId: product.id })}><span><Clock3 size={17} /> {t("priceHistory")}</span><strong>{t("viewChanges")} <ChevronRight size={17} /></strong></button>
       </section>
-      <div className="updated-note"><Check size={16} /><span>Updated {new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(product.updatedAt))} by {product.updatedBy}</span></div>
-      <button className="primary-action" onClick={() => navigate({ name: "form", productId: product.id })}>Edit product</button>
+      <div className="updated-note"><Check size={16} /><span>{t("updatedBy", { date: new Intl.DateTimeFormat(language === "km" ? "km-KH" : "en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(product.updatedAt)), name: product.updatedBy })}</span></div>
+      <button className="primary-action" onClick={() => navigate({ name: "form", productId: product.id })}>{t("editProduct")}</button>
     </main>
   );
 }
 
 function ProductForm({ product, barcode, navigate }: { product?: Product; barcode?: string; navigate: (screen: Screen) => void }) {
-  const { saveProduct } = useProducts();
+  const { saveProduct, archiveProduct, setProductPhoto } = useProducts();
+  const store = useStoreSession();
+  const { t } = useLanguage();
+  const existingPhoto = useProductPhoto(product?.id ?? "", product?.photoSha256);
   const [draft, setDraft] = useState<ProductDraft>({
     name: product?.name ?? "",
     priceKhr: product?.priceKhr ?? 0,
@@ -160,6 +173,7 @@ function ProductForm({ product, barcode, navigate }: { product?: Product; barcod
   const [photoPreview, setPhotoPreview] = useState("");
   const [saving, setSaving] = useState(false);
   const [scanningBarcode, setScanningBarcode] = useState(false);
+  const [persistedId, setPersistedId] = useState(product?.id);
   const update = <K extends keyof ProductDraft>(key: K, value: ProductDraft[K]) => setDraft((current) => ({ ...current, [key]: value }));
   const selectPhoto = async (file?: File) => {
     if (!file) return;
@@ -168,88 +182,115 @@ function ProductForm({ product, barcode, navigate }: { product?: Product; barcod
       setPhoto(prepared);
       if (photoPreview) URL.revokeObjectURL(photoPreview);
       setPhotoPreview(URL.createObjectURL(prepared.blob));
-    } catch (photoError) { setError(photoError instanceof Error ? photoError.message : "Could not prepare photo"); }
+    } catch (photoError) { setError(photoError instanceof Error ? photoError.message : t("couldNotPreparePhoto")); }
   };
   const fillBarcodeFromScanner = async () => {
     setScanningBarcode(true);
     setError("");
     try {
-      const scanned = await scanBarcode();
+      const scanned = await scanBarcode({ pointMessage: t("pointBarcode"), cancelLabel: t("cancel") });
       if (!scanned) {
-        setError("No barcode was detected. Try again or enter it manually.");
+        setError(t("noBarcode"));
         return;
       }
       update("barcode", scanned);
     } catch (scanError) {
-      setError(scanError instanceof Error ? scanError.message : "Could not scan barcode");
+      setError(scanError instanceof Error ? scanError.message : t("couldNotScan"));
     } finally {
       setScanningBarcode(false);
     }
   };
   const submit = async () => {
     const parsed = productDraftSchema.safeParse(draft);
-    if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? "Check the product information"); return; }
+    if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? t("checkProduct")); return; }
     setSaving(true);
-    const saved = await saveProduct(parsed.data, product?.id);
+    const saved = await saveProduct(parsed.data, persistedId);
+    setPersistedId(saved.id);
     if (photo && isSupabaseConfigured()) {
+      if (saved.syncState !== "SYNCED") {
+        setError(t("productSyncWaiting"));
+        setSaving(false);
+        return;
+      }
       const form = new FormData();
       form.set("productId", saved.id); form.set("file", photo.blob, `${saved.id}.webp`);
       form.set("width", String(photo.width)); form.set("height", String(photo.height)); form.set("sha256", photo.sha256);
-      const { error: uploadError } = await getSupabaseClient().functions.invoke("upload-product-photo", { body: form });
-      if (uploadError) { setError(`Product saved, but photo is waiting: ${uploadError.message}`); setSaving(false); return; }
+      const { data: upload, error: uploadError } = await getSupabaseClient().functions.invoke("upload-product-photo", { body: form });
+      if (uploadError) {
+        const context = await uploadError.context?.json?.().catch(() => null) as { error?: string } | null;
+        setError(t("photoWaiting", { error: context?.error ?? uploadError.message }));
+        setSaving(false);
+        return;
+      }
+      const uploadedPhoto = upload?.photo as { content_sha256?: string; version?: number } | undefined;
+      setProductPhoto(saved.id, uploadedPhoto?.content_sha256 ?? photo.sha256, uploadedPhoto?.version ?? 1);
     }
     setSaving(false);
-    navigate({ name: "detail", productId: product?.id ?? saved.id });
+    navigate({ name: "detail", productId: saved.id });
   };
+  const remove = () => {
+    if (!product || !window.confirm(t("deleteConfirm"))) return;
+    archiveProduct(product.id);
+    navigate({ name: "home" });
+  };
+  const shownPhoto = photoPreview || existingPhoto;
 
   return (
     <main className="screen form-screen">
       <header className="subbar">
         <button className="icon-button" onClick={() => navigate(product ? { name: "detail", productId: product.id } : { name: "home" })}><X size={22} /></button>
-        <span>{product ? "Edit product" : "New product"}</span>
-        <button className="text-button" onClick={submit}>Save</button>
+        <span>{product ? t("editProduct") : t("newProduct")}</span>
+        <button className="text-button" onClick={submit}>{t("save")}</button>
       </header>
-      <section className="photo-picker"><label className={photoPreview ? "has-preview" : ""}>{photoPreview ? <Image src={photoPreview} alt="New product" fill unoptimized /> : <Camera size={28} />}<strong>{product ? "Change photo" : "Add a photo"}</strong><span>Camera or gallery</span><input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={(event) => void selectPhoto(event.target.files?.[0])} /></label></section>
-      <section className="form-card">
-        <label><span>Product name</span><input autoFocus={!product} value={draft.name} onChange={(event) => update("name", event.target.value)} placeholder="e.g. Coca-Cola 330ml" /></label>
-        <label className="price-input"><span>Selling price</span><div><input type="number" inputMode="numeric" value={draft.priceKhr || ""} onChange={(event) => update("priceKhr", Number(event.target.value))} placeholder="0" /><b>៛</b></div></label>
-        <div className="form-grid">
-          <label><span>Barcode</span><div className="input-action"><input value={draft.barcode} onChange={(event) => update("barcode", event.target.value)} placeholder="Optional" /><button type="button" disabled={scanningBarcode} onClick={() => void fillBarcodeFromScanner()} aria-label="Scan barcode">{scanningBarcode ? <RefreshCw className="spinner" size={18} /> : <Barcode size={18} />}</button></div></label>
-          <label><span>Item code</span><input value={draft.itemCode} onChange={(event) => update("itemCode", event.target.value)} placeholder="Optional" /></label>
+      <section className="photo-picker">
+        <div className={shownPhoto ? "photo-preview has-preview" : "photo-preview"}>{shownPhoto ? <Image src={shownPhoto} alt={draft.name || t("newProduct")} fill unoptimized /> : <><Camera size={28} /><strong>{product ? t("changePhoto") : t("addPhoto")}</strong><span>{t("cameraOrGallery")}</span></>}</div>
+        <div className="photo-actions">
+          <label><Camera size={17} /><span>{t("takePhoto")}</span><input type="file" accept="image/*" capture="environment" onChange={(event) => { void selectPhoto(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label>
+          <label><Images size={17} /><span>{t("chooseGallery")}</span><input type="file" accept="image/*" onChange={(event) => { void selectPhoto(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label>
         </div>
-        <label><span>Category</span><select value={draft.category} onChange={(event) => update("category", event.target.value)}><option value="">Uncategorized</option><option>Drinks</option><option>Noodles</option><option>Dairy</option><option>Snacks</option><option>Household</option></select></label>
+      </section>
+      <section className="form-card">
+        <label><span>{t("productName")}</span><input autoFocus={!product} value={draft.name} onChange={(event) => update("name", event.target.value)} placeholder={t("productExample")} /></label>
+        <label className="price-input"><span>{t("sellingPrice")}</span><div><input type="number" inputMode="numeric" value={draft.priceKhr || ""} onChange={(event) => update("priceKhr", Number(event.target.value))} placeholder="0" /><b>៛</b></div></label>
+        <div className="form-grid">
+          <label><span>{t("barcode")}</span><div className="input-action"><input value={draft.barcode} onChange={(event) => update("barcode", event.target.value)} placeholder={t("optional")} /><button type="button" disabled={scanningBarcode} onClick={() => void fillBarcodeFromScanner()} aria-label={t("scanBarcode")}>{scanningBarcode ? <RefreshCw className="spinner" size={18} /> : <Barcode size={18} />}</button></div></label>
+          <label><span>{t("itemCode")}</span><input value={draft.itemCode} onChange={(event) => update("itemCode", event.target.value)} placeholder={t("optional")} /></label>
+        </div>
+        <label><span>{t("category")}</span><select value={draft.category} onChange={(event) => update("category", event.target.value)}><option value="">{t("uncategorized")}</option><option value="Drinks">{t("drinks")}</option><option value="Noodles">{t("noodles")}</option><option value="Dairy">{t("dairy")}</option><option value="Snacks">{t("snacks")}</option><option value="Household">{t("household")}</option></select></label>
         {error && <p className="form-error">{error}</p>}
       </section>
-      <button className="primary-action" disabled={saving} onClick={() => void submit()}>{saving ? <RefreshCw className="spinner" size={18} /> : <Check size={18} />} {saving ? "Saving…" : "Save product"}</button>
-      <p className="offline-save-note">Changes are saved on this phone first and synced automatically.</p>
+      <button className="primary-action" disabled={saving} onClick={() => void submit()}>{saving ? <RefreshCw className="spinner" size={18} /> : <Check size={18} />} {saving ? t("saving") : t("saveProduct")}</button>
+      {product && store.role !== "VIEWER" && <button className="danger-action" disabled={saving} onClick={remove}><Trash2 size={18} /> {t("deleteProduct")}</button>}
+      <p className="offline-save-note">{t("offlineNote")}</p>
     </main>
   );
 }
 
 function Scanner({ navigate }: { navigate: (screen: Screen) => void }) {
   const { products } = useProducts();
+  const { t } = useLanguage();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const scan = async () => {
     setBusy(true); setError("");
     try {
-      const value = await scanBarcode();
+      const value = await scanBarcode({ pointMessage: t("pointBarcode"), cancelLabel: t("cancel") });
       if (!value) return;
       const match = products.find((product) => product.barcode === value && product.status === "ACTIVE");
       navigate(match ? { name: "detail", productId: match.id } : { name: "form", barcode: value });
-    } catch (scanError) { setError(scanError instanceof Error ? scanError.message : "Could not scan barcode"); }
+    } catch (scanError) { setError(scanError instanceof Error ? scanError.message : t("couldNotScan")); }
     finally { setBusy(false); }
   };
   return (
     <main className="screen scanner-screen">
       <div className="scanner-noise" />
-      <header className="scanner-bar"><button onClick={() => navigate({ name: "home" })}><X size={24} /></button><span>Scan barcode</span><button className="torch">☀</button></header>
-      <section className="scanner-copy"><h1>Point at the barcode</h1><p>Hold your phone steady. It scans automatically.</p></section>
+      <header className="scanner-bar"><button onClick={() => navigate({ name: "home" })}><X size={24} /></button><span>{t("scanBarcode")}</span><button className="torch">☀</button></header>
+      <section className="scanner-copy"><h1>{t("pointBarcode")}</h1><p>{t("scanSteady")}</p></section>
       <div className="scan-frame"><i /><i /><i /><i /><div className="scan-line" /></div>
       <div className="scanner-bottom">
         {error && <p className="scanner-error">{error}</p>}
-        <button className="demo-scan" disabled={busy} onClick={scan}><Barcode size={18} /> {busy ? "Opening camera…" : "Scan with camera"}</button>
-        <button className="manual-code" onClick={() => navigate({ name: "form" })}>Enter barcode manually</button>
+        <button className="demo-scan" disabled={busy} onClick={scan}><Barcode size={18} /> {busy ? t("openingCamera") : t("scanCamera")}</button>
+        <button className="manual-code" onClick={() => navigate({ name: "form" })}>{t("enterManually")}</button>
       </div>
     </main>
   );
@@ -257,21 +298,22 @@ function Scanner({ navigate }: { navigate: (screen: Screen) => void }) {
 
 function PriceHistory({ product, navigate }: { product: Product; navigate: (screen: Screen) => void }) {
   const store = useStoreSession();
+  const { t, language } = useLanguage();
   const [rows, setRows] = useState([
     { id: "current", old: Math.max(0, product.priceKhr - 500), next: product.priceKhr, date: product.updatedAt, actor: product.updatedBy },
   ]);
   useEffect(() => {
     if (store.demo || !isSupabaseConfigured()) return;
     void getSupabaseClient().from("price_history").select("id,old_price_khr,new_price_khr,changed_at,changed_by").eq("product_id", product.id).order("changed_at", { ascending: false }).then(({ data }) => {
-      if (data) setRows(data.map((row) => ({ id: row.id, old: row.old_price_khr, next: row.new_price_khr, date: row.changed_at, actor: "Store member" })));
+        if (data) setRows(data.map((row) => ({ id: row.id, old: row.old_price_khr, next: row.new_price_khr, date: row.changed_at, actor: "Store member" })));
     });
   }, [product.id, store.demo]);
   return <main className="screen history-screen">
-    <header className="subbar"><button className="icon-button" onClick={() => navigate({ name: "detail", productId: product.id })}><ArrowLeft size={22} /></button><span>Price history</span><i /></header>
+    <header className="subbar"><button className="icon-button" onClick={() => navigate({ name: "detail", productId: product.id })}><ArrowLeft size={22} /></button><span>{t("priceHistory")}</span><i /></header>
     <section className="history-product"><ProductThumb product={product} /><div><span>{product.name}</span><strong>{formatKhr(product.priceKhr)}</strong></div></section>
     <section className="timeline">
-      {rows.map((row) => <div className="timeline-row" key={row.id}><i /><div><span>{new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(row.date))}</span><p><del>{formatKhr(row.old)}</del><ChevronRight size={14} /><strong>{formatKhr(row.next)}</strong></p><small>Changed by {row.actor}</small></div></div>)}
-      <div className="timeline-row"><i className="muted" /><div><span>Product created</span><small>The first price was recorded here.</small></div></div>
+      {rows.map((row) => <div className="timeline-row" key={row.id}><i /><div><span>{new Intl.DateTimeFormat(language === "km" ? "km-KH" : "en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(row.date))}</span><p><del>{formatKhr(row.old)}</del><ChevronRight size={14} /><strong>{formatKhr(row.next)}</strong></p><small>{t("changedBy", { name: row.actor })}</small></div></div>)}
+      <div className="timeline-row"><i className="muted" /><div><span>{t("productCreated")}</span><small>{t("firstPrice")}</small></div></div>
     </section>
   </main>;
 }
@@ -279,6 +321,7 @@ function PriceHistory({ product, navigate }: { product: Product; navigate: (scre
 function Settings({ navigate }: { navigate: (screen: Screen) => void }) {
   const store = useStoreSession();
   const { products } = useProducts();
+  const { language, toggleLanguage, t } = useLanguage();
   const [inviteCode, setInviteCode] = useState("");
   const [message, setMessage] = useState("");
   const createInvite = async () => {
@@ -288,23 +331,25 @@ function Settings({ navigate }: { navigate: (screen: Screen) => void }) {
   };
   const signOut = async () => { if (isSupabaseConfigured()) await getSupabaseClient().auth.signOut(); };
   return <main className="screen settings-screen">
-    <header className="subbar"><button className="icon-button" onClick={() => navigate({ name: "home" })}><ArrowLeft size={22} /></button><span>Store settings</span><i /></header>
-    <section className="settings-store"><div className="store-mark"><Store size={22} /></div><div><strong>{store.storeName}</strong><span>{store.role.toLowerCase()} · {products.filter((p) => p.status === "ACTIVE").length} products</span></div></section>
-    <section className="settings-group"><h2>Share & backup</h2>
-      {store.role === "OWNER" && <button onClick={createInvite}><UserPlus size={20} /><span><strong>Invite your second phone</strong><small>Create a viewer code valid for 24 hours</small></span><ChevronRight size={18} /></button>}
-      {inviteCode && <div className="invite-code"><span>Invitation code</span><strong>{inviteCode}</strong><small>Enter this after signing in on the other phone.</small></div>}
-      <button onClick={() => void shareProductCsv(products)}><Download size={20} /><span><strong>Export product CSV</strong><small>Save or send a catalog backup</small></span><ChevronRight size={18} /></button>
+    <header className="subbar"><button className="icon-button" onClick={() => navigate({ name: "home" })}><ArrowLeft size={22} /></button><span>{t("storeSettings")}</span><i /></header>
+    <section className="settings-store"><div className="store-mark"><Store size={22} /></div><div><strong>{store.storeName}</strong><span>{t("productCount", { role: store.role.toLowerCase(), count: products.filter((p) => p.status === "ACTIVE").length })}</span></div></section>
+    <section className="settings-group"><h2>{t("shareBackup")}</h2>
+      {store.role === "OWNER" && <button onClick={createInvite}><UserPlus size={20} /><span><strong>{t("invitePhone")}</strong><small>{t("inviteHelp")}</small></span><ChevronRight size={18} /></button>}
+      {inviteCode && <div className="invite-code"><span>{t("invitationCode")}</span><strong>{inviteCode}</strong><small>{t("invitationHelp")}</small></div>}
+      <button onClick={() => void shareProductCsv(products)}><Download size={20} /><span><strong>{t("exportCsv")}</strong><small>{t("exportHelp")}</small></span><ChevronRight size={18} /></button>
     </section>
-    <section className="settings-group"><h2>Account</h2><button onClick={() => void signOut()}><LogOut size={20} /><span><strong>Sign out</strong><small>{store.displayName}</small></span><ChevronRight size={18} /></button></section>
+    <section className="settings-group"><h2>{t("language")}</h2><button onClick={toggleLanguage}><Languages size={20} /><span><strong>{language === "en" ? "ភាសាខ្មែរ" : "English"}</strong><small>{t("languageHelp")}</small></span><ChevronRight size={18} /></button></section>
+    <section className="settings-group"><h2>{t("account")}</h2><button onClick={() => void signOut()}><LogOut size={20} /><span><strong>{t("signOut")}</strong><small>{store.displayName}</small></span><ChevronRight size={18} /></button></section>
     {message && <p className="settings-message">{message}</p>}
-    <p className="app-version">Price Pocket 0.1.0 · {store.demo ? "Preview data" : "Connected"}</p>
+    <p className="app-version">Price Pocket 0.1.0 · {store.demo ? t("previewData") : t("connected")}</p>
   </main>;
 }
 
 function GroceryApp() {
   const { products, ready } = useProducts();
+  const { t } = useLanguage();
   const [screen, setScreen] = useState<Screen>({ name: "home" });
-  if (!ready) return <div className="app-loading"><Store size={32} /><span>Opening your store…</span></div>;
+  if (!ready) return <div className="app-loading"><Store size={32} /><span>{t("openingStore")}</span></div>;
   if (screen.name === "detail") {
     const product = products.find((item) => item.id === screen.productId);
     return product ? <Detail product={product} navigate={setScreen} /> : <Home navigate={setScreen} />;
@@ -320,5 +365,5 @@ function GroceryApp() {
 }
 
 export default function Page() {
-  return <AuthGate><ProductStoreProvider><GroceryApp /></ProductStoreProvider></AuthGate>;
+  return <LanguageProvider><AuthGate><ProductStoreProvider><GroceryApp /></ProductStoreProvider></AuthGate></LanguageProvider>;
 }

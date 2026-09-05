@@ -9,7 +9,12 @@ function cameraError(error: unknown): Error {
   return error instanceof Error ? error : new Error("Could not open the camera.");
 }
 
-async function scanBarcodeInBrowser(): Promise<string | undefined> {
+interface ScanBarcodeOptions {
+  pointMessage?: string;
+  cancelLabel?: string;
+}
+
+async function scanBarcodeInBrowser(options: ScanBarcodeOptions): Promise<string | undefined> {
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
     throw new Error("Browser camera scanning requires a secure HTTPS page.");
   }
@@ -31,12 +36,12 @@ async function scanBarcodeInBrowser(): Promise<string | undefined> {
 
   const message = document.createElement("p");
   message.className = "web-scanner-message";
-  message.textContent = "Point the camera at a barcode";
+  message.textContent = options.pointMessage ?? "Point the camera at a barcode";
 
   const cancel = document.createElement("button");
   cancel.className = "web-scanner-cancel";
   cancel.type = "button";
-  cancel.textContent = "Cancel";
+  cancel.textContent = options.cancelLabel ?? "Cancel";
 
   overlay.append(video, guide, message, cancel);
   document.body.append(overlay);
@@ -93,8 +98,8 @@ async function scanBarcodeInBrowser(): Promise<string | undefined> {
   });
 }
 
-export async function scanBarcode(): Promise<string | undefined> {
-  if (!Capacitor.isNativePlatform()) return scanBarcodeInBrowser();
+export async function scanBarcode(options: ScanBarcodeOptions = {}): Promise<string | undefined> {
+  if (!Capacitor.isNativePlatform()) return scanBarcodeInBrowser(options);
   const { BarcodeScanner, BarcodeFormat } = await import("@capacitor-mlkit/barcode-scanning");
   const support = await BarcodeScanner.isSupported();
   if (!support.supported) throw new Error("Barcode scanning is not supported on this device.");

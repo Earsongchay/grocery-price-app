@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, KeyRound, LoaderCircle, LockKeyhole, Store } from "lucide-react";
+import { ArrowRight, KeyRound, Languages, LoaderCircle, LockKeyhole, Store } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
 import { getSupabaseClient, isSupabaseConfigured } from "@/infrastructure/supabase/client";
 import { StoreSessionProvider, type StoreRole, type StoreSession } from "./store-session";
+import { useLanguage } from "@/features/i18n/language";
 
 const demoSession: StoreSession = {
   storeId: "demo-store", storeName: "Mom's Grocery", role: "OWNER",
@@ -12,6 +13,7 @@ const demoSession: StoreSession = {
 };
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
+  const { t } = useLanguage();
   const configured = isSupabaseConfigured();
   const [session, setSession] = useState<Session | null>(null);
   const [store, setStore] = useState<StoreSession | null>(configured ? null : demoSession);
@@ -60,7 +62,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     return () => listener.subscription.unsubscribe();
   }, [configured, loadStore]);
 
-  if (loading) return <div className="app-loading"><LoaderCircle className="spinner" size={30} /><span>Opening your store…</span></div>;
+  if (loading) return <div className="app-loading"><LoaderCircle className="spinner" size={30} /><span>{t("openingStore")}</span></div>;
   if (configured && !session) return <SignIn />;
   if (configured && session && !store) return <StoreSetup session={session} onComplete={() => loadStore(session)} />;
   return <StoreSessionProvider value={store ?? demoSession}>{children}</StoreSessionProvider>;
@@ -68,6 +70,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
 function SignIn() {
   const supabase = getSupabaseClient();
+  const { language, toggleLanguage, t } = useLanguage();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -79,20 +82,21 @@ function SignIn() {
       ? await supabase.auth.signInWithPassword({ email, password })
       : await supabase.auth.signUp({ email, password });
     if (result.error) setError(result.error.message);
-    else if (mode === "signup" && !result.data.session) setError("Check your email to confirm your account, then sign in.");
+    else if (mode === "signup" && !result.data.session) setError(t("checkEmail"));
     setBusy(false);
   };
   return (
     <main className="screen auth-screen">
-      <section className="auth-brand"><div><Store size={30} /></div><p>PRICE POCKET</p><h1>Your shop prices,<br /><em>always with you.</em></h1></section>
+      <button className="language-switch" onClick={toggleLanguage}><Languages size={16} />{language === "en" ? "ខ្មែរ" : "EN"}</button>
+      <section className="auth-brand"><div><Store size={30} /></div><p>PRICE POCKET</p><h1>{t("shopPrices")}<br /><em>{t("alwaysWithYou")}</em></h1></section>
       <section className="auth-card">
-        <h2>{mode === "signin" ? "Welcome back" : "Create your account"}</h2>
-        <p>{mode === "signin" ? "Sign in to open your shared store." : "Use a different account on each phone."}</p>
-        <label><span>Email</span><input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" /></label>
-        <label><span>Password</span><input type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" /></label>
+        <h2>{mode === "signin" ? t("welcomeBack") : t("createAccount")}</h2>
+        <p>{mode === "signin" ? t("signInHelp") : t("signUpHelp")}</p>
+        <label><span>{t("email")}</span><input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" /></label>
+        <label><span>{t("password")}</span><input type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder={t("passwordPlaceholder")} /></label>
         {error && <p className="form-error">{error}</p>}
-        <button className="primary-action" disabled={busy || !email || password.length < 8} onClick={submit}>{busy ? <LoaderCircle className="spinner" size={18} /> : <LockKeyhole size={18} />}{mode === "signin" ? "Sign in" : "Create account"}</button>
-        <button className="auth-switch" onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setError(""); }}>{mode === "signin" ? "New here? Create account" : "Already have an account? Sign in"}</button>
+        <button className="primary-action" disabled={busy || !email || password.length < 8} onClick={submit}>{busy ? <LoaderCircle className="spinner" size={18} /> : <LockKeyhole size={18} />}{mode === "signin" ? t("signIn") : t("createAccount")}</button>
+        <button className="auth-switch" onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setError(""); }}>{mode === "signin" ? t("newHere") : t("haveAccount")}</button>
       </section>
     </main>
   );
@@ -100,6 +104,7 @@ function SignIn() {
 
 function StoreSetup({ session, onComplete }: { session: Session; onComplete: () => Promise<void> }) {
   const supabase = getSupabaseClient();
+  const { language, toggleLanguage, t } = useLanguage();
   const [mode, setMode] = useState<"choose" | "create" | "join">("choose");
   const [storeName, setStoreName] = useState("Mom's Grocery");
   const [displayName, setDisplayName] = useState("");
@@ -124,13 +129,14 @@ function StoreSetup({ session, onComplete }: { session: Session; onComplete: () 
   };
   return (
     <main className="screen setup-screen">
-      <section className="setup-header"><div><Store size={28} /></div><p>Signed in as {session.user.email}</p><h1>Connect your store</h1><span>Create the catalog or join the one already on your other phone.</span></section>
+      <button className="language-switch language-switch--dark" onClick={toggleLanguage}><Languages size={16} />{language === "en" ? "ខ្មែរ" : "EN"}</button>
+      <section className="setup-header"><div><Store size={28} /></div><p>{t("signedInAs", { email: session.user.email ?? "" })}</p><h1>{t("connectStore")}</h1><span>{t("connectHelp")}</span></section>
       {mode === "choose" && <section className="setup-options">
-        <button onClick={() => setMode("create")}><Store size={23} /><span><strong>Create the store</strong><small>Use this on your mom&apos;s phone first</small></span><ArrowRight size={20} /></button>
-        <button onClick={() => setMode("join")}><KeyRound size={23} /><span><strong>Join with a code</strong><small>Connect your second phone</small></span><ArrowRight size={20} /></button>
+        <button onClick={() => setMode("create")}><Store size={23} /><span><strong>{t("createStore")}</strong><small>{t("createStoreHelp")}</small></span><ArrowRight size={20} /></button>
+        <button onClick={() => setMode("join")}><KeyRound size={23} /><span><strong>{t("joinCode")}</strong><small>{t("joinCodeHelp")}</small></span><ArrowRight size={20} /></button>
       </section>}
-      {mode === "create" && <section className="auth-card setup-card"><h2>Create store</h2><label><span>Your name</span><input value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="Mom" /></label><label><span>Store name</span><input value={storeName} onChange={(event) => setStoreName(event.target.value)} /></label>{error && <p className="form-error">{error}</p>}<button className="primary-action" disabled={busy || !displayName.trim() || !storeName.trim()} onClick={() => invoke("bootstrap-store", { displayName, storeName })}>Create store</button><button className="auth-switch" onClick={() => setMode("choose")}>Go back</button></section>}
-      {mode === "join" && <section className="auth-card setup-card"><h2>Join store</h2><p>Enter the invitation code shown on the owner&apos;s phone.</p><label><span>Invitation code</span><input className="invite-input" value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} placeholder="AB12CD34" /></label>{error && <p className="form-error">{error}</p>}<button className="primary-action" disabled={busy || code.length < 6} onClick={() => invoke("accept-store-invite", { code })}>Join store</button><button className="auth-switch" onClick={() => setMode("choose")}>Go back</button></section>}
+      {mode === "create" && <section className="auth-card setup-card"><h2>{t("createStore")}</h2><label><span>{t("yourName")}</span><input value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder={t("mom")} /></label><label><span>{t("storeName")}</span><input value={storeName} onChange={(event) => setStoreName(event.target.value)} /></label>{error && <p className="form-error">{error}</p>}<button className="primary-action" disabled={busy || !displayName.trim() || !storeName.trim()} onClick={() => invoke("bootstrap-store", { displayName, storeName })}>{t("createStore")}</button><button className="auth-switch" onClick={() => setMode("choose")}>{t("goBack")}</button></section>}
+      {mode === "join" && <section className="auth-card setup-card"><h2>{t("joinStore")}</h2><p>{t("joinHelp")}</p><label><span>{t("invitationCode")}</span><input className="invite-input" value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} placeholder="AB12CD34" /></label>{error && <p className="form-error">{error}</p>}<button className="primary-action" disabled={busy || code.length < 6} onClick={() => invoke("accept-store-invite", { code })}>{t("joinStore")}</button><button className="auth-switch" onClick={() => setMode("choose")}>{t("goBack")}</button></section>}
     </main>
   );
 }

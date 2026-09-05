@@ -211,13 +211,13 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .primary-action { display: flex; align-items: center; justify-content: center; gap: 8px; width: calc(100% - 40px); height: 54px; margin: 18px 20px 0; border: 0; border-radius: 18px; color: white; background: var(--green); font-weight: 800; box-shadow: 0 11px 24px rgba(30, 90, 67, .22); cursor: pointer; }
 
 .photo-picker { padding: 24px 20px 10px; }
-.photo-picker label { width: 100%; height: 116px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1.5px dashed #aeb8ae; border-radius: 24px; color: var(--green); background: rgba(255,255,255,.4); cursor: pointer; overflow: hidden; position: relative; }
-.photo-picker label input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.photo-picker label.has-preview img { object-fit: cover; }
-.photo-picker label.has-preview::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent, rgba(7,30,20,.72)); }
-.photo-picker label.has-preview strong, .photo-picker label.has-preview span { position: relative; z-index: 1; color: white; transform: translateY(31px); }
-.photo-picker strong { margin-top: 4px; font-size: 13px; }
-.photo-picker span { color: var(--muted); font-size: 10px; }
+.photo-preview { position: relative; width: 100%; height: 132px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; overflow: hidden; border: 1.5px dashed #aeb8ae; border-radius: 24px; color: var(--green); background: rgba(255,255,255,.4); }
+.photo-preview img { object-fit: cover; }
+.photo-preview strong { margin-top: 4px; font-size: 13px; }
+.photo-preview span { color: var(--muted); font-size: 10px; }
+.photo-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 9px; }
+.photo-actions label { position: relative; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 8px; overflow: hidden; border: 1px solid var(--line); border-radius: 13px; color: var(--green); background: var(--paper); cursor: pointer; font-size: 10px; font-weight: 800; text-align: center; }
+.photo-actions input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .form-card { margin: 10px 20px; padding: 19px; border-radius: 24px; background: var(--paper); border: 1px solid rgba(39, 65, 52, .08); box-shadow: var(--shadow); }
 .form-card label { display: flex; flex-direction: column; gap: 8px; margin-bottom: 17px; }
 .form-card label:last-of-type { margin-bottom: 0; }
@@ -270,6 +270,8 @@ button, a { -webkit-tap-highlight-color: transparent; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .auth-screen, .setup-screen { padding-bottom: calc(32px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, #174735 0 38%, var(--cream) 38%); }
+.language-switch { position: absolute; z-index: 4; top: calc(16px + env(safe-area-inset-top)); right: 18px; display: flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px; border: 1px solid rgba(255,255,255,.35); border-radius: 19px; color: white; background: rgba(255,255,255,.12); font: inherit; font-size: 11px; font-weight: 800; }
+.language-switch--dark { color: var(--green); border-color: var(--line); background: var(--paper); }
 .auth-brand { min-height: 320px; padding: calc(40px + env(safe-area-inset-top)) 28px 30px; color: white; }
 .auth-brand > div, .setup-header > div { width: 58px; height: 58px; display: grid; place-items: center; border-radius: 19px; color: var(--ink); background: var(--lime); }
 .auth-brand p { margin: 28px 0 10px; color: var(--lime); font-size: 10px; letter-spacing: .18em; font-weight: 800; }
@@ -284,6 +286,8 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .auth-card input:focus { border-color: var(--green-2); box-shadow: 0 0 0 3px rgba(57, 116, 91, .1); }
 .auth-card .primary-action { width: 100%; margin: 20px 0 0; }
 .primary-action:disabled { opacity: .46; box-shadow: none; }
+.danger-action { display: flex; align-items: center; justify-content: center; gap: 8px; width: calc(100% - 40px); height: 48px; margin: 10px 20px 0; border: 1px solid #e4bbb6; border-radius: 16px; color: var(--danger); background: #fff5f2; font-weight: 800; cursor: pointer; }
+.danger-action:disabled { opacity: .46; }
 .auth-switch { width: 100%; margin-top: 16px; border: 0; background: transparent; color: var(--green); font-size: 11px; font-weight: 800; }
 .setup-screen { background: var(--cream); }
 .setup-header { padding: calc(44px + env(safe-area-inset-top)) 25px 28px; }
