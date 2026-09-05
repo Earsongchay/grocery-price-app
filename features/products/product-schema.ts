@@ -5,5 +5,10 @@ export const productDraftSchema = z.object({
   priceKhr: z.number().int("Use a whole riel amount").min(0, "Price cannot be negative"),
   barcode: z.string().trim().max(64).optional(),
   itemCode: z.string().trim().max(40).optional(),
-  category: z.string().trim().max(60).optional(),
+  categoryId: z.string().uuid().optional().or(z.literal("")),
+});
+
+export const categoryDraftSchema = z.object({
+  nameEn: z.string().trim().min(1, "Enter the English category name").max(60),
+  nameKm: z.string().trim().min(1, "Enter the Khmer category name").max(60),
 });

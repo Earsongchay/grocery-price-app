@@ -45,6 +45,8 @@ create table public.categories (
   id uuid primary key,
   store_id uuid not null references public.stores(id) on delete cascade,
   name text not null check (char_length(name) between 1 and 60),
+  name_en text not null check (char_length(name_en) between 1 and 60),
+  name_km text not null check (char_length(name_km) between 1 and 60),
   sort_order integer not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -53,6 +55,10 @@ create table public.categories (
 
 create unique index uq_categories_store_name
   on public.categories(store_id, lower(name)) where deleted_at is null;
+create unique index uq_categories_store_name_en
+  on public.categories(store_id, lower(name_en)) where deleted_at is null;
+create unique index uq_categories_store_name_km
+  on public.categories(store_id, lower(name_km)) where deleted_at is null;
 
 create table public.products (
   id uuid primary key,

@@ -1,5 +1,13 @@
 export type ProductStatus = "ACTIVE" | "ARCHIVED";
 
+export interface Category {
+  id: string;
+  storeId: string;
+  nameEn: string;
+  nameKm: string;
+  sortOrder: number;
+}
+
 export interface Product {
   id: string;
   storeId: string;
@@ -8,7 +16,7 @@ export interface Product {
   priceKhr: number;
   barcode?: string;
   itemCode?: string;
-  category?: string;
+  categoryId?: string;
   photoUrl?: string;
   photoSha256?: string;
   photoVersion?: number;
@@ -25,7 +33,7 @@ export interface ProductDraft {
   priceKhr: number;
   barcode?: string;
   itemCode?: string;
-  category?: string;
+  categoryId?: string;
 }
 
 export const normalizeProductName = (value: string) =>

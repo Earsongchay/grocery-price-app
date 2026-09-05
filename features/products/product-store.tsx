@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { demoProducts } from "./demo-data";
-import { normalizeProductName, type Product, type ProductDraft } from "./types";
+import { normalizeProductName, type Category, type Product, type ProductDraft } from "./types";
 import { useStoreSession } from "@/features/auth/store-session";
 import { getSupabaseClient, isSupabaseConfigured } from "@/infrastructure/supabase/client";
 import { flushProductMutations, persistProductMutation } from "@/infrastructure/sync/product-outbox";
@@ -13,19 +13,53 @@ const STORAGE_KEY = "price-pocket-demo-products-v1";
 
 interface ProductStoreValue {
   products: Product[];
+  categories: Category[];
   saveProduct: (draft: ProductDraft, id?: string) => Promise<Product>;
+  saveCategory: (draft: Pick<Category, "nameEn" | "nameKm">) => Promise<Category>;
   archiveProduct: (id: string) => void;
   setProductPhoto: (id: string, sha256: string, version: number) => void;
+  refresh: () => Promise<void>;
+  refreshing: boolean;
   ready: boolean;
 }
 
 const ProductStore = createContext<ProductStoreValue | null>(null);
 
+const demoCategories: Category[] = [
+  { id: "20000000-0000-4000-8000-000000000001", storeId: "demo-store", nameEn: "Drinks", nameKm: "ភេសជ្ជៈ", sortOrder: 1 },
+  { id: "20000000-0000-4000-8000-000000000002", storeId: "demo-store", nameEn: "Noodles", nameKm: "មី", sortOrder: 2 },
+  { id: "20000000-0000-4000-8000-000000000003", storeId: "demo-store", nameEn: "Dairy", nameKm: "ផលិតផលទឹកដោះគោ", sortOrder: 3 },
+  { id: "20000000-0000-4000-8000-000000000004", storeId: "demo-store", nameEn: "Snacks", nameKm: "អាហារសម្រន់", sortOrder: 4 },
+];
+
 export function ProductStoreProvider({ children }: { children: React.ReactNode }) {
   const store = useStoreSession();
   const storageKey = `${STORAGE_KEY}:${store.storeId}`;
   const [products, setProducts] = useState<Product[]>(store.demo ? demoProducts : []);
+  const [categories, setCategories] = useState<Category[]>(store.demo ? demoCategories : []);
+  const [refreshing, setRefreshing] = useState(false);
   const [ready, setReady] = useState(false);
+
+  const refresh = useCallback(async () => {
+    if (store.demo || !isSupabaseConfigured()) return;
+    setRefreshing(true);
+    try {
+      const supabase = getSupabaseClient();
+      await flushProductMutations(supabase, store.storeId);
+      const [productResult, categoryResult] = await Promise.all([
+        supabase.from("products").select("*,product_photos(content_sha256,version)").eq("store_id", store.storeId).order("normalized_name"),
+        supabase.from("categories").select("id,store_id,name,name_en,name_km,sort_order").eq("store_id", store.storeId).is("deleted_at", null).order("sort_order").order("name_en"),
+      ]);
+      if (productResult.data) {
+        const mapped = productResult.data.map(fromRemoteProduct);
+        setProducts(mapped);
+        await cacheProducts(mapped);
+      }
+      if (categoryResult.data) setCategories(categoryResult.data.map(fromRemoteCategory));
+    } finally {
+      setRefreshing(false);
+    }
+  }, [store.demo, store.storeId]);
 
   useEffect(() => {
     const stored = window.localStorage.getItem(storageKey);
@@ -39,26 +73,21 @@ export function ProductStoreProvider({ children }: { children: React.ReactNode }
     setReady(true);
     if (!store.demo && isSupabaseConfigured()) {
       const supabase = getSupabaseClient();
-      const refresh = async () => {
-        await flushProductMutations(supabase, store.storeId);
-        const { data } = await supabase.from("products").select("*,product_photos(content_sha256,version)").eq("store_id", store.storeId).order("normalized_name");
-        if (data) {
-          const mapped = data.map(fromRemoteProduct);
-          setProducts(mapped);
-          await cacheProducts(mapped);
-        }
-      };
       void readCachedProducts(store.storeId).then((cached) => { if (cached.length) setProducts(cached); });
       void refresh();
-      const channel = supabase.channel(`products:${store.storeId}`).on("postgres_changes", {
+      const channel = supabase.channel(`store-data:${store.storeId}`).on("postgres_changes", {
         event: "*", schema: "public", table: "products", filter: `store_id=eq.${store.storeId}`,
+      }, () => void refresh()).on("postgres_changes", {
+        event: "*", schema: "public", table: "categories", filter: `store_id=eq.${store.storeId}`,
+      }, () => void refresh()).on("postgres_changes", {
+        event: "*", schema: "public", table: "product_photos", filter: `store_id=eq.${store.storeId}`,
       }, () => void refresh()).subscribe();
       let removeNetworkListener: (() => Promise<void>) | undefined;
       void Network.addListener("networkStatusChange", (status) => { if (status.connected) void refresh(); })
         .then((handle) => { removeNetworkListener = () => handle.remove(); });
       return () => { void supabase.removeChannel(channel); void removeNetworkListener?.(); };
     }
-  }, [storageKey, store.demo, store.storeId]);
+  }, [refresh, storageKey, store.demo, store.storeId]);
 
   useEffect(() => {
     if (ready) window.localStorage.setItem(storageKey, JSON.stringify(products));
@@ -74,7 +103,7 @@ export function ProductStoreProvider({ children }: { children: React.ReactNode }
       priceKhr: draft.priceKhr,
       barcode: draft.barcode?.trim() || undefined,
       itemCode: draft.itemCode?.trim() || undefined,
-      category: draft.category?.trim() || undefined,
+      categoryId: draft.categoryId || undefined,
       photoColor: "#4f8064",
       status: "ACTIVE",
       version: 1,
@@ -98,6 +127,7 @@ export function ProductStoreProvider({ children }: { children: React.ReactNode }
         ...(!id ? { id: created.id, store_id: store.storeId, created_by: store.userId } : {}), name: created.name,
         normalized_name: created.normalizedName, price_khr: created.priceKhr,
         barcode: created.barcode ?? null, item_code: created.itemCode ?? null,
+        category_id: created.categoryId ?? null,
         status: "ACTIVE", updated_by: store.userId,
       };
       const mutationId = crypto.randomUUID();
@@ -111,6 +141,22 @@ export function ProductStoreProvider({ children }: { children: React.ReactNode }
     }
     return created;
   }, [store]);
+
+  const saveCategory = useCallback(async (draft: Pick<Category, "nameEn" | "nameKm">) => {
+    const category: Category = {
+      id: crypto.randomUUID(), storeId: store.storeId,
+      nameEn: draft.nameEn.trim(), nameKm: draft.nameKm.trim(), sortOrder: categories.length,
+    };
+    if (!store.demo && isSupabaseConfigured()) {
+      const { error } = await getSupabaseClient().from("categories").insert({
+        id: category.id, store_id: store.storeId, name: category.nameEn,
+        name_en: category.nameEn, name_km: category.nameKm, sort_order: category.sortOrder,
+      });
+      if (error) throw error;
+    }
+    setCategories((current) => [...current, category]);
+    return category;
+  }, [categories.length, store.demo, store.storeId]);
 
   const setProductPhoto = useCallback((id: string, sha256: string, version: number) => {
     setProducts((current) => current.map((product) => product.id === id
@@ -135,7 +181,7 @@ export function ProductStoreProvider({ children }: { children: React.ReactNode }
     }
   }, [store]);
 
-  const value = useMemo(() => ({ products, saveProduct, archiveProduct, setProductPhoto, ready }), [products, saveProduct, archiveProduct, setProductPhoto, ready]);
+  const value = useMemo(() => ({ products, categories, saveProduct, saveCategory, archiveProduct, setProductPhoto, refresh, refreshing, ready }), [products, categories, saveProduct, saveCategory, archiveProduct, setProductPhoto, refresh, refreshing, ready]);
   return <ProductStore.Provider value={value}>{children}</ProductStore.Provider>;
 }
 
@@ -146,9 +192,18 @@ function fromRemoteProduct(row: Record<string, unknown>): Product {
     normalizedName: String(row.normalized_name), priceKhr: Number(row.price_khr),
     barcode: row.barcode ? String(row.barcode) : undefined,
     itemCode: row.item_code ? String(row.item_code) : undefined,
+    categoryId: row.category_id ? String(row.category_id) : undefined,
     status: row.status as Product["status"], version: Number(row.version),
     updatedAt: String(row.updated_at), updatedBy: "Store member", syncState: "SYNCED",
     photoColor: "#4f8064", photoSha256: photo?.content_sha256, photoVersion: photo?.version,
+  };
+}
+
+function fromRemoteCategory(row: Record<string, unknown>): Category {
+  return {
+    id: String(row.id), storeId: String(row.store_id),
+    nameEn: String(row.name_en ?? row.name ?? ""), nameKm: String(row.name_km ?? row.name ?? ""),
+    sortOrder: Number(row.sort_order ?? 0),
   };
 }
 

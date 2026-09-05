@@ -6,9 +6,9 @@ import type { Product } from "@/features/products/types";
 const csvCell = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
 
 export function productsToCsv(products: Product[]) {
-  const rows = [["product_id", "name", "barcode", "item_code", "category", "price_khr", "status", "updated_at"]];
+  const rows = [["product_id", "name", "barcode", "item_code", "category_id", "price_khr", "status", "updated_at"]];
   for (const product of products) rows.push([
-    product.id, product.name, product.barcode ?? "", product.itemCode ?? "", product.category ?? "",
+    product.id, product.name, product.barcode ?? "", product.itemCode ?? "", product.categoryId ?? "",
     String(product.priceKhr), product.status, product.updatedAt,
   ]);
   return rows.map((row) => row.map(csvCell).join(",")).join("\n");

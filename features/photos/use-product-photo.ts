@@ -32,6 +32,7 @@ async function loadProductPhoto(productId: string, sha256: string) {
   if (!token || !projectUrl) return undefined;
   const response = await fetch(`${projectUrl}/functions/v1/download-product-photo?productId=${encodeURIComponent(productId)}`, {
     headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
   });
   if (!response.ok) return undefined;
   const blob = await response.blob();
@@ -48,13 +49,13 @@ async function loadProductPhoto(productId: string, sha256: string) {
   return url;
 }
 
-export function useProductPhoto(productId: string, sha256?: string) {
+export function useProductPhoto(productId: string, sha256?: string, refreshKey = 0) {
   const [url, setUrl] = useState<string>();
   useEffect(() => {
     if (!sha256 || !isSupabaseConfigured()) { setUrl(undefined); return; }
     let active = true;
     void loadProductPhoto(productId, sha256).then((result) => { if (active) setUrl(result); });
     return () => { active = false; };
-  }, [productId, sha256]);
+  }, [productId, refreshKey, sha256]);
   return url;
 }

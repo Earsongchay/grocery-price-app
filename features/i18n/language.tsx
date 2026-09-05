@@ -38,6 +38,10 @@ const messages = {
     joinCode: "Join with a code", joinCodeHelp: "Connect your second phone", yourName: "Your name", storeName: "Store name",
     mom: "Mom", goBack: "Go back", joinStore: "Join store", joinHelp: "Enter the invitation code shown on the owner's phone.",
     checkEmail: "Check your email to confirm your account, then sign in.", cameraOrGallery: "Camera or gallery",
+    refresh: "Refresh", refreshing: "Refreshing…", manageCategories: "Manage categories", addCategory: "Add category",
+    categoryEnglish: "English name", categoryKhmer: "Khmer name", categoryEnglishExample: "e.g. Drinks",
+    categoryKhmerExample: "ឧ. ភេសជ្ជៈ", saveCategory: "Save category", noCategories: "No categories yet",
+    categorySaved: "Category saved", categoryRequired: "Enter both English and Khmer names",
   },
   km: {
     yourStore: "ហាងរបស់អ្នក", goodMorning: "អរុណសួស្តី", findPrice: "រកតម្លៃទំនិញ", rightAway: "បានភ្លាមៗ។",
@@ -72,6 +76,10 @@ const messages = {
     joinCode: "ភ្ជាប់ដោយលេខកូដ", joinCodeHelp: "ភ្ជាប់ទូរស័ព្ទទីពីរ", yourName: "ឈ្មោះរបស់អ្នក", storeName: "ឈ្មោះហាង",
     mom: "ម៉ាក់", goBack: "ត្រឡប់ក្រោយ", joinStore: "ភ្ជាប់ហាង", joinHelp: "បញ្ចូលលេខកូដអញ្ជើញពីទូរស័ព្ទម្ចាស់ហាង។",
     checkEmail: "សូមពិនិត្យអ៊ីមែលដើម្បីបញ្ជាក់គណនី រួចចូលគណនី។", cameraOrGallery: "កាមេរ៉ា ឬវិចិត្រសាល",
+    refresh: "ធ្វើឱ្យថ្មី", refreshing: "កំពុងធ្វើឱ្យថ្មី…", manageCategories: "គ្រប់គ្រងប្រភេទទំនិញ", addCategory: "បន្ថែមប្រភេទ",
+    categoryEnglish: "ឈ្មោះជាអង់គ្លេស", categoryKhmer: "ឈ្មោះជាខ្មែរ", categoryEnglishExample: "ឧ. Drinks",
+    categoryKhmerExample: "ឧ. ភេសជ្ជៈ", saveCategory: "រក្សាទុកប្រភេទ", noCategories: "មិនទាន់មានប្រភេទទំនិញ",
+    categorySaved: "បានរក្សាទុកប្រភេទ", categoryRequired: "សូមបញ្ចូលឈ្មោះជាអង់គ្លេស និងខ្មែរ",
   },
 } as const;
 
