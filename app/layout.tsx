@@ -1,5 +1,12 @@
 import type { Metadata, Viewport } from "next";
+import { Kantumruy_Pro } from "next/font/google";
 import "./globals.css";
+
+const kantumruyPro = Kantumruy_Pro({
+  subsets: ["khmer", "latin"],
+  variable: "--font-kantumruy-pro",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Price Pocket",
@@ -16,7 +23,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body className={kantumruyPro.variable}>{children}</body>
     </html>
   );
 }
