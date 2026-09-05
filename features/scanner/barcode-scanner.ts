@@ -14,6 +14,40 @@ interface ScanBarcodeOptions {
   cancelLabel?: string;
 }
 
+async function ensureGoogleScannerModule(
+  BarcodeScanner: typeof import("@capacitor-mlkit/barcode-scanning")["BarcodeScanner"],
+  installState: typeof import("@capacitor-mlkit/barcode-scanning")["GoogleBarcodeScannerModuleInstallState"],
+) {
+  const { available } = await BarcodeScanner.isGoogleBarcodeScannerModuleAvailable();
+  if (available) return;
+
+  let listener: { remove: () => Promise<void> } | undefined;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const finish = (error?: Error) => {
+        if (timeout) clearTimeout(timeout);
+        if (error) reject(error);
+        else resolve();
+      };
+
+      void BarcodeScanner.addListener("googleBarcodeScannerModuleInstallProgress", ({ state }) => {
+        if (state === installState.COMPLETED) finish();
+        if (state === installState.CANCELED || state === installState.FAILED) {
+          finish(new Error("Could not install the Google barcode scanner. Connect to the internet, update Google Play Services, and try again."));
+        }
+      }).then((handle) => {
+        listener = handle;
+        timeout = setTimeout(() => finish(new Error("Barcode scanner installation took too long. Check the internet connection and try again.")), 120_000);
+        return BarcodeScanner.installGoogleBarcodeScannerModule();
+      }).catch(() => finish(new Error("Could not start the Google barcode scanner installation.")));
+    });
+  } finally {
+    if (timeout) clearTimeout(timeout);
+    await listener?.remove();
+  }
+}
+
 async function scanBarcodeInBrowser(options: ScanBarcodeOptions): Promise<string | undefined> {
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
     throw new Error("Browser camera scanning requires a secure HTTPS page.");
@@ -100,9 +134,12 @@ async function scanBarcodeInBrowser(options: ScanBarcodeOptions): Promise<string
 
 export async function scanBarcode(options: ScanBarcodeOptions = {}): Promise<string | undefined> {
   if (!Capacitor.isNativePlatform()) return scanBarcodeInBrowser(options);
-  const { BarcodeScanner, BarcodeFormat } = await import("@capacitor-mlkit/barcode-scanning");
+  const { BarcodeScanner, BarcodeFormat, GoogleBarcodeScannerModuleInstallState } = await import("@capacitor-mlkit/barcode-scanning");
   const support = await BarcodeScanner.isSupported();
   if (!support.supported) throw new Error("Barcode scanning is not supported on this device.");
+  if (Capacitor.getPlatform() === "android") {
+    await ensureGoogleScannerModule(BarcodeScanner, GoogleBarcodeScannerModuleInstallState);
+  }
   const permission = await BarcodeScanner.requestPermissions();
   if (permission.camera !== "granted") throw new Error("Camera permission is required to scan a barcode.");
   const result = await BarcodeScanner.scan({
