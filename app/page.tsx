@@ -37,7 +37,7 @@ import { prepareProductImage, type PreparedImage } from "@/features/photos/image
 import { useProductPhoto } from "@/features/photos/use-product-photo";
 import { LanguageProvider, useLanguage } from "@/features/i18n/language";
 
-type Screen = { name: "home" } | { name: "detail"; productId: string } | { name: "form"; productId?: string; barcode?: string } | { name: "scanner" } | { name: "history"; productId: string } | { name: "settings" } | { name: "categories" };
+type Screen = { name: "home" } | { name: "detail"; productId: string } | { name: "form"; productId?: string; barcode?: string; categoryId?: string } | { name: "scanner"; error?: string } | { name: "history"; productId: string } | { name: "settings" } | { name: "categories" } | { name: "category"; categoryId: string };
 
 const categoryEmoji: Record<string, string> = {
   Drinks: "🥤",
@@ -48,6 +48,16 @@ const categoryEmoji: Record<string, string> = {
 
 const categoryLabel = (category: Category | undefined, language: "en" | "km") =>
   category ? (language === "km" ? category.nameKm : category.nameEn) : undefined;
+
+const screenForBarcode = (products: Product[], barcode: string): Screen => {
+  const match = products.find((product) => product.barcode === barcode && product.status === "ACTIVE");
+  return match ? { name: "detail", productId: match.id } : { name: "form", barcode };
+};
+
+const productToDraft =(product: Product): ProductDraft => ({
+  name: product.name, priceKhr: product.priceKhr, barcode: product.barcode ?? "",
+  itemCode: product.itemCode ?? "", categoryId: product.categoryId ?? "",
+});
 
 function ProductThumb({ product, large = false, refreshKey = 0 }: { product: Product; large?: boolean; refreshKey?: number }) {
   const { categories } = useProducts();
@@ -67,6 +77,16 @@ function Home({ navigate }: { navigate: (screen: Screen) => void }) {
   const [category, setCategory] = useState("All");
   const [photoRefreshKey, setPhotoRefreshKey] = useState(0);
   const refreshAll = async () => { await refresh(); setPhotoRefreshKey((current) => current + 1); };
+  const [scanning, setScanning] = useState(false);
+  const scanNow = async () => {
+    setScanning(true);
+    try {
+      const value = await scanBarcode({ pointMessage: t("pointBarcode"), cancelLabel: t("cancel") });
+      if (value) navigate(screenForBarcode(products, value));
+    } catch (scanError) {
+      navigate({ name: "scanner", error: scanError instanceof Error ? scanError.message : t("couldNotScan") });
+    } finally { setScanning(false); }
+  };
   const filtered = useMemo(() => {
     const normalized = normalizeProductName(query);
     return products
@@ -94,7 +114,7 @@ function Home({ navigate }: { navigate: (screen: Screen) => void }) {
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("searchPlaceholder")} />
           {query && <button onClick={() => setQuery("")} aria-label={t("clearSearch")}><X size={17} /></button>}
         </label>
-        <button className="scan-button" onClick={() => navigate({ name: "scanner" })} aria-label={t("scanBarcode")}><Barcode size={24} /></button>
+        <button className="scan-button" disabled={scanning} onClick={() => void scanNow()} aria-label={t("scanBarcode")}>{scanning ? <RefreshCw className="spinner" size={22} /> : <Barcode size={24} />}</button>
       </div>
 
       <button className="sync-pill" disabled={refreshing} onClick={() => void refreshAll()}><span className="sync-dot" /><Wifi size={13} /><span>{refreshing ? t("refreshing") : t("refresh")}</span><RefreshCw className={refreshing ? "spinner" : ""} size={12} /></button>
@@ -159,7 +179,7 @@ function Detail({ product, navigate }: { product: Product; navigate: (screen: Sc
   );
 }
 
-function ProductForm({ product, barcode, navigate }: { product?: Product; barcode?: string; navigate: (screen: Screen) => void }) {
+function ProductForm({ product, barcode, categoryId, navigate }: { product?: Product; barcode?: string; categoryId?: string; navigate: (screen: Screen) => void }) {
   const { categories, saveProduct, archiveProduct, setProductPhoto } = useProducts();
   const store = useStoreSession();
   const { t } = useLanguage();
@@ -169,7 +189,7 @@ function ProductForm({ product, barcode, navigate }: { product?: Product; barcod
     priceKhr: product?.priceKhr ?? 0,
     barcode: product?.barcode ?? barcode ?? "",
     itemCode: product?.itemCode ?? "",
-    categoryId: product?.categoryId ?? "",
+    categoryId: product?.categoryId ?? categoryId ?? "",
   });
   const [error, setError] = useState("");
   const [photo, setPhoto] = useState<PreparedImage | null>(null);
@@ -269,18 +289,16 @@ function ProductForm({ product, barcode, navigate }: { product?: Product; barcod
   );
 }
 
-function Scanner({ navigate }: { navigate: (screen: Screen) => void }) {
+function Scanner({ initialError, navigate }: { initialError?: string; navigate: (screen: Screen) => void }) {
   const { products } = useProducts();
   const { t } = useLanguage();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialError ?? "");
   const scan = async () => {
     setBusy(true); setError("");
     try {
       const value = await scanBarcode({ pointMessage: t("pointBarcode"), cancelLabel: t("cancel") });
-      if (!value) return;
-      const match = products.find((product) => product.barcode === value && product.status === "ACTIVE");
-      navigate(match ? { name: "detail", productId: match.id } : { name: "form", barcode: value });
+      if (value) navigate(screenForBarcode(products, value));
     } catch (scanError) { setError(scanError instanceof Error ? scanError.message : t("couldNotScan")); }
     finally { setBusy(false); }
   };
@@ -322,7 +340,7 @@ function PriceHistory({ product, navigate }: { product: Product; navigate: (scre
 }
 
 function Categories({ navigate }: { navigate: (screen: Screen) => void }) {
-  const { categories, saveCategory } = useProducts();
+  const { products, categories, saveCategory } = useProducts();
   const store = useStoreSession();
   const { t } = useLanguage();
   const [nameEn, setNameEn] = useState("");
@@ -350,9 +368,92 @@ function Categories({ navigate }: { navigate: (screen: Screen) => void }) {
       {message && <p className="category-message">{message}</p>}
     </section>}
     <section className="category-list">
-      {categories.map((category) => <div key={category.id}><span>{categoryEmoji[category.nameEn] ?? "🛍️"}</span><div><strong>{category.nameEn}</strong><small lang="km">{category.nameKm}</small></div></div>)}
+      {categories.map((category) => <button key={category.id} onClick={() => navigate({ name: "category", categoryId: category.id })}><span>{categoryEmoji[category.nameEn] ?? "🛍️"}</span><div><strong>{category.nameEn}</strong><small lang="km">{category.nameKm}</small></div><em>{t("items", { count: products.filter((product) => product.status === "ACTIVE" && product.categoryId === category.id).length })}</em><ChevronRight size={18} className="chevron" /></button>)}
       {!categories.length && <div className="empty-state"><strong>{t("noCategories")}</strong></div>}
     </section>
+  </main>;
+}
+
+function CategoryDetail({ category, navigate }: { category: Category; navigate: (screen: Screen) => void }) {
+  const { products, categories, saveProduct, updateCategory, deleteCategory } = useProducts();
+  const store = useStoreSession();
+  const { t, language } = useLanguage();
+  const canEdit = store.role !== "VIEWER";
+  const [nameEn, setNameEn] = useState(category.nameEn);
+  const [nameKm, setNameKm] = useState(category.nameKm);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [picking, setPicking] = useState(false);
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
+  const active = products.filter((product) => product.status === "ACTIVE");
+  const inCategory = active.filter((product) => product.categoryId === category.id);
+  const candidates = useMemo(() => {
+    const normalized = normalizeProductName(query);
+    return products
+      .filter((product) => product.status === "ACTIVE" && product.categoryId !== category.id)
+      .filter((product) => !normalized || product.normalizedName.includes(normalized) || product.barcode?.includes(normalized) || product.itemCode?.toLowerCase().includes(normalized));
+  }, [products, query, category.id]);
+  const run = async (action: () => Promise<void>, success?: string) => {
+    setBusy(true); setMessage("");
+    try {
+      await action();
+      if (success) setMessage(success);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : t("checkProduct"));
+    } finally { setBusy(false); }
+  };
+  const rename = () => {
+    const parsed = categoryDraftSchema.safeParse({ nameEn, nameKm });
+    if (!parsed.success) { setMessage(t("categoryRequired")); return; }
+    void run(() => updateCategory(category.id, parsed.data), t("categoryUpdated"));
+  };
+  const assign = (product: Product, categoryId: string) => saveProduct({ ...productToDraft(product), categoryId }, product.id);
+  const addSelected = () => void run(async () => {
+    for (const product of candidates.filter((item) => selected.includes(item.id))) await assign(product, category.id);
+    setSelected([]); setPicking(false); setQuery("");
+  });
+  const toggle = (id: string) => setSelected((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+  const remove = () => {
+    if (!window.confirm(t("deleteCategoryConfirm", { count: inCategory.length }))) return;
+    void run(async () => { await deleteCategory(category.id); navigate({ name: "categories" }); });
+  };
+  return <main className="screen categories-screen">
+    <header className="subbar"><button className="icon-button" onClick={() => navigate({ name: "categories" })}><ArrowLeft size={22} /></button><span>{categoryLabel(category, language)}</span><i /></header>
+    {canEdit && <section className="form-card category-form">
+      <h2>{t("editCategory")}</h2>
+      <label><span>{t("categoryEnglish")}</span><input value={nameEn} onChange={(event) => setNameEn(event.target.value)} placeholder={t("categoryEnglishExample")} /></label>
+      <label><span>{t("categoryKhmer")}</span><input lang="km" value={nameKm} onChange={(event) => setNameKm(event.target.value)} placeholder={t("categoryKhmerExample")} /></label>
+      <button className="category-save" disabled={busy} onClick={rename}>{busy ? <RefreshCw className="spinner" size={17} /> : <Check size={17} />}{busy ? t("saving") : t("saveChanges")}</button>
+      {message && !picking && <p className="category-message">{message}</p>}
+    </section>}
+    <section className="products-section">
+      <div className="section-heading"><div><h2>{t("productsInCategory")}</h2><p>{t("items", { count: inCategory.length })}</p></div>{canEdit && <button onClick={() => setPicking(!picking)}>{picking ? <X size={16} /> : <Plus size={16} />} {picking ? t("cancel") : t("addProducts")}</button>}</div>
+      {picking && <div className="category-picker">
+        <label className="search-box"><Search size={20} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("searchPlaceholder")} /></label>
+        <div className="category-picker-list">
+          {candidates.map((product) => <label key={product.id}><input type="checkbox" checked={selected.includes(product.id)} onChange={() => toggle(product.id)} /><span><strong>{product.name}</strong><small>{categoryLabel(categories.find((item) => item.id === product.categoryId), language) ?? t("uncategorized")} · {formatKhr(product.priceKhr)}</small></span></label>)}
+          {!candidates.length && <p className="category-picker-empty">{query ? t("noProducts") : t("allProductsInCategory")}</p>}
+        </div>
+        <button className="category-save" disabled={busy || !selected.length} onClick={addSelected}>{busy ? <RefreshCw className="spinner" size={17} /> : <Check size={17} />}{t("addSelected", { count: selected.length })}</button>
+        {message && <p className="category-message">{message}</p>}
+      </div>}
+      <div className="product-list">
+        {inCategory.map((product) => (
+          <div className="category-product" key={product.id}>
+            <button className="product-row" onClick={() => navigate({ name: "detail", productId: product.id })}>
+              <ProductThumb product={product} />
+              <span className="product-copy"><strong>{product.name}</strong><small>{product.itemCode ?? product.barcode ?? t("noItemCode")}</small></span>
+              <span className="product-price">{formatKhr(product.priceKhr)}</span>
+            </button>
+            {canEdit && <button className="category-product-remove" disabled={busy} onClick={() => void run(async () => { await assign(product, ""); })} aria-label={t("removeFromCategory")} title={t("removeFromCategory")}><X size={16} /></button>}
+          </div>
+        ))}
+        {!inCategory.length && <div className="empty-state"><PackagePlus size={28} /><strong>{t("noProductsInCategory")}</strong></div>}
+      </div>
+    </section>
+    {canEdit && <button className="primary-action" onClick={() => navigate({ name: "form", categoryId: category.id })}><Plus size={18} /> {t("newProductInCategory")}</button>}
+    {canEdit && <button className="danger-action" disabled={busy} onClick={remove}><Trash2 size={18} /> {t("deleteCategory")}</button>}
   </main>;
 }
 
@@ -384,7 +485,7 @@ function Settings({ navigate }: { navigate: (screen: Screen) => void }) {
 }
 
 function GroceryApp() {
-  const { products, ready } = useProducts();
+  const { products, categories, ready } = useProducts();
   const { t } = useLanguage();
   const [screen, setScreen] = useState<Screen>({ name: "home" });
   if (!ready) return <div className="app-loading"><Store size={32} /><span>{t("openingStore")}</span></div>;
@@ -392,14 +493,18 @@ function GroceryApp() {
     const product = products.find((item) => item.id === screen.productId);
     return product ? <Detail product={product} navigate={setScreen} /> : <Home navigate={setScreen} />;
   }
-  if (screen.name === "form") return <ProductForm product={screen.productId ? products.find((item) => item.id === screen.productId) : undefined} barcode={screen.barcode} navigate={setScreen} />;
-  if (screen.name === "scanner") return <Scanner navigate={setScreen} />;
+  if (screen.name === "form") return <ProductForm product={screen.productId ? products.find((item) => item.id === screen.productId) : undefined} barcode={screen.barcode} categoryId={screen.categoryId} navigate={setScreen} />;
+  if (screen.name === "scanner") return <Scanner initialError={screen.error} navigate={setScreen} />;
   if (screen.name === "history") {
     const product = products.find((item) => item.id === screen.productId);
     return product ? <PriceHistory product={product} navigate={setScreen} /> : <Home navigate={setScreen} />;
   }
   if (screen.name === "settings") return <Settings navigate={setScreen} />;
   if (screen.name === "categories") return <Categories navigate={setScreen} />;
+  if (screen.name === "category") {
+    const category = categories.find((item) => item.id === screen.categoryId);
+    return category ? <CategoryDetail key={category.id} category={category} navigate={setScreen} /> : <Categories navigate={setScreen} />;
+  }
   return <Home navigate={setScreen} />;
 }
 

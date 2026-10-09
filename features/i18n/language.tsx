@@ -42,6 +42,11 @@ const messages = {
     categoryEnglish: "English name", categoryKhmer: "Khmer name", categoryEnglishExample: "e.g. Drinks",
     categoryKhmerExample: "ឧ. ភេសជ្ជៈ", saveCategory: "Save category", noCategories: "No categories yet",
     categorySaved: "Category saved", categoryRequired: "Enter both English and Khmer names",
+    editCategory: "Edit category", saveChanges: "Save changes", deleteCategory: "Delete category",
+    deleteCategoryConfirm: "Delete this category? {count} products will become Uncategorized.", categoryUpdated: "Category updated",
+    productsInCategory: "Products in this category", addProducts: "Add products", addSelected: "Add {count} selected",
+    newProductInCategory: "New product in this category", removeFromCategory: "Remove from category",
+    noProductsInCategory: "No products in this category yet", allProductsInCategory: "Every product is already in this category",
   },
   km: {
     yourStore: "ហាងរបស់អ្នក", goodMorning: "អរុណសួស្តី", findPrice: "រកតម្លៃទំនិញ", rightAway: "បានភ្លាមៗ។",
@@ -80,6 +85,11 @@ const messages = {
     categoryEnglish: "ឈ្មោះជាអង់គ្លេស", categoryKhmer: "ឈ្មោះជាខ្មែរ", categoryEnglishExample: "ឧ. Drinks",
     categoryKhmerExample: "ឧ. ភេសជ្ជៈ", saveCategory: "រក្សាទុកប្រភេទ", noCategories: "មិនទាន់មានប្រភេទទំនិញ",
     categorySaved: "បានរក្សាទុកប្រភេទ", categoryRequired: "សូមបញ្ចូលឈ្មោះជាអង់គ្លេស និងខ្មែរ",
+    editCategory: "កែប្រែប្រភេទ", saveChanges: "រក្សាទុកការកែប្រែ", deleteCategory: "លុបប្រភេទ",
+    deleteCategoryConfirm: "លុបប្រភេទនេះមែនទេ? ទំនិញ {count} មុខនឹងក្លាយជាមិនទាន់មានប្រភេទ។", categoryUpdated: "បានកែប្រែប្រភេទ",
+    productsInCategory: "ទំនិញក្នុងប្រភេទនេះ", addProducts: "បន្ថែមទំនិញ", addSelected: "បន្ថែម {count} មុខដែលបានជ្រើស",
+    newProductInCategory: "ទំនិញថ្មីក្នុងប្រភេទនេះ", removeFromCategory: "ដកចេញពីប្រភេទ",
+    noProductsInCategory: "មិនទាន់មានទំនិញក្នុងប្រភេទនេះ", allProductsInCategory: "ទំនិញទាំងអស់មានក្នុងប្រភេទនេះរួចហើយ",
   },
 } as const;
 

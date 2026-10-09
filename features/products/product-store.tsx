@@ -16,6 +16,8 @@ interface ProductStoreValue {
   categories: Category[];
   saveProduct: (draft: ProductDraft, id?: string) => Promise<Product>;
   saveCategory: (draft: Pick<Category, "nameEn" | "nameKm">) => Promise<Category>;
+  updateCategory: (id: string, draft: Pick<Category, "nameEn" | "nameKm">) => Promise<void>;
+  deleteCategory: (id: string) => Promise<void>;
   archiveProduct: (id: string) => void;
   setProductPhoto: (id: string, sha256: string, version: number) => void;
   refresh: () => Promise<void>;
@@ -158,6 +160,30 @@ export function ProductStoreProvider({ children }: { children: React.ReactNode }
     return category;
   }, [categories.length, store.demo, store.storeId]);
 
+  const updateCategory = useCallback(async (id: string, draft: Pick<Category, "nameEn" | "nameKm">) => {
+    const nameEn = draft.nameEn.trim();
+    const nameKm = draft.nameKm.trim();
+    if (!store.demo && isSupabaseConfigured()) {
+      const { error } = await getSupabaseClient().from("categories")
+        .update({ name: nameEn, name_en: nameEn, name_km: nameKm }).eq("id", id);
+      if (error) throw error;
+    }
+    setCategories((current) => current.map((category) => category.id === id ? { ...category, nameEn, nameKm } : category));
+  }, [store.demo]);
+
+  const deleteCategory = useCallback(async (id: string) => {
+    if (!store.demo && isSupabaseConfigured()) {
+      const supabase = getSupabaseClient();
+      const { error: productError } = await supabase.from("products")
+        .update({ category_id: null }).eq("store_id", store.storeId).eq("category_id", id);
+      if (productError) throw productError;
+      const { error } = await supabase.from("categories").update({ deleted_at: new Date().toISOString() }).eq("id", id);
+      if (error) throw error;
+    }
+    setProducts((current) => current.map((product) => product.categoryId === id ? { ...product, categoryId: undefined } : product));
+    setCategories((current) => current.filter((category) => category.id !== id));
+  }, [store.demo, store.storeId]);
+
   const setProductPhoto = useCallback((id: string, sha256: string, version: number) => {
     setProducts((current) => current.map((product) => product.id === id
       ? { ...product, photoSha256: sha256, photoVersion: version }
@@ -181,7 +207,7 @@ export function ProductStoreProvider({ children }: { children: React.ReactNode }
     }
   }, [store]);
 
-  const value = useMemo(() => ({ products, categories, saveProduct, saveCategory, archiveProduct, setProductPhoto, refresh, refreshing, ready }), [products, categories, saveProduct, saveCategory, archiveProduct, setProductPhoto, refresh, refreshing, ready]);
+  const value = useMemo(() => ({ products, categories, saveProduct, saveCategory, updateCategory, deleteCategory, archiveProduct, setProductPhoto, refresh, refreshing, ready }), [products, categories, saveProduct, saveCategory, updateCategory, deleteCategory, archiveProduct, setProductPhoto, refresh, refreshing, ready]);
   return <ProductStore.Provider value={value}>{children}</ProductStore.Provider>;
 }
 
