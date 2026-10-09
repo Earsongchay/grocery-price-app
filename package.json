@@ -23,6 +23,7 @@
     "@capacitor/filesystem": "^7.1.4",
     "@capacitor/network": "^7.0.2",
     "@capacitor/share": "^7.0.2",
+    "@jsquash/webp": "1.5.0",
     "@supabase/supabase-js": "^2.57.4",
     "@zxing/browser": "^0.2.1",
     "lucide-react": "^0.544.0",

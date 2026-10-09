@@ -45,12 +45,23 @@ export async function prepareProductImage(file: Blob): Promise<PreparedImage> {
   if (!context) throw new Error("Could not prepare image.");
   context.drawImage(source, 0, 0, width, height);
   cleanup();
-  const blob = await new Promise<Blob>((resolve, reject) =>
+  let blob = await new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((result) => result ? resolve(result) : reject(new Error("Could not prepare image.")), "image/webp", WEBP_QUALITY),
   );
-  if (blob.type !== "image/webp") throw new Error("This browser cannot convert the photo to WebP.");
+  // Safari (including every iOS browser) silently falls back to PNG, so encode with WASM instead.
+  if (blob.type !== "image/webp") blob = await encodeWebpWasm(context.getImageData(0, 0, width, height));
   if (blob.size > MAX_UPLOAD_BYTES) throw new Error("The prepared photo is still too large to upload.");
   const hash = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
   const sha256 = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
   return { blob, width, height, sha256 };
+}
+
+async function encodeWebpWasm(imageData: ImageData) {
+  try {
+    const { encode } = await import("@jsquash/webp");
+    const buffer = await encode(imageData, { quality: WEBP_QUALITY * 100 });
+    return new Blob([buffer], { type: "image/webp" });
+  } catch {
+    throw new Error("This browser cannot convert the photo to WebP.");
+  }
 }
