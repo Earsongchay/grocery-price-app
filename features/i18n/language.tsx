@@ -47,6 +47,7 @@ const messages = {
     productsInCategory: "Products in this category", addProducts: "Add products", addSelected: "Add {count} selected",
     newProductInCategory: "New product in this category", removeFromCategory: "Remove from category",
     noProductsInCategory: "No products in this category yet", allProductsInCategory: "Every product is already in this category",
+    tapToEditPrice: "Tap to change price", priceUpdated: "Price updated", photoUpdated: "Photo updated",
   },
   km: {
     yourStore: "ហាងរបស់អ្នក", goodMorning: "អរុណសួស្តី", findPrice: "រកតម្លៃទំនិញ", rightAway: "បានភ្លាមៗ។",
@@ -90,6 +91,7 @@ const messages = {
     productsInCategory: "ទំនិញក្នុងប្រភេទនេះ", addProducts: "បន្ថែមទំនិញ", addSelected: "បន្ថែម {count} មុខដែលបានជ្រើស",
     newProductInCategory: "ទំនិញថ្មីក្នុងប្រភេទនេះ", removeFromCategory: "ដកចេញពីប្រភេទ",
     noProductsInCategory: "មិនទាន់មានទំនិញក្នុងប្រភេទនេះ", allProductsInCategory: "ទំនិញទាំងអស់មានក្នុងប្រភេទនេះរួចហើយ",
+    tapToEditPrice: "ចុចដើម្បីប្តូរតម្លៃ", priceUpdated: "បានប្តូរតម្លៃ", photoUpdated: "បានប្តូររូបថត",
   },
 } as const;
 

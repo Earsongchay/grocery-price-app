@@ -15,6 +15,7 @@ import {
   LogOut,
   MoreHorizontal,
   PackagePlus,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
@@ -35,6 +36,7 @@ import { getSupabaseClient, isSupabaseConfigured } from "@/infrastructure/supaba
 import { shareProductCsv } from "@/features/backup/export";
 import { prepareProductImage, type PreparedImage } from "@/features/photos/image-processor";
 import { useProductPhoto } from "@/features/photos/use-product-photo";
+import { uploadProductPhoto } from "@/features/photos/upload-photo";
 import { LanguageProvider, useLanguage } from "@/features/i18n/language";
 
 type Screen = { name: "home" } | { name: "detail"; productId: string } | { name: "form"; productId?: string; barcode?: string; categoryId?: string } | { name: "scanner"; error?: string } | { name: "history"; productId: string } | { name: "settings" } | { name: "categories" } | { name: "category"; categoryId: string };
@@ -59,10 +61,11 @@ const productToDraft =(product: Product): ProductDraft => ({
   itemCode: product.itemCode ?? "", categoryId: product.categoryId ?? "",
 });
 
-function ProductThumb({ product, large = false, refreshKey = 0 }: { product: Product; large?: boolean; refreshKey?: number }) {
+function ProductThumb({ product, large = false, refreshKey = 0, photoOverride }: { product: Product; large?: boolean; refreshKey?: number; photoOverride?: string }) {
   const { categories } = useProducts();
   const category = categories.find((item) => item.id === product.categoryId);
-  const remotePhoto = useProductPhoto(product.id, product.photoSha256, refreshKey);
+  const loadedPhoto = useProductPhoto(product.id, product.photoSha256, refreshKey);
+  const remotePhoto = photoOverride ?? loadedPhoto;
   return (
     <div className={large ? "product-art product-art--large" : "product-art"} style={{ "--art-color": product.photoColor ?? "#4f8064" } as React.CSSProperties}>
       {remotePhoto ? <Image src={remotePhoto} alt="" fill unoptimized /> : <><span>{categoryEmoji[category?.nameEn ?? ""] ?? "🛍️"}</span><small>{product.name.split(" ")[0]}</small></>}
@@ -150,11 +153,51 @@ function Home({ navigate }: { navigate: (screen: Screen) => void }) {
 }
 
 function Detail({ product, navigate }: { product: Product; navigate: (screen: Screen) => void }) {
-  const { categories, refresh, refreshing } = useProducts();
+  const { categories, refresh, refreshing, saveProduct, setProductPhoto } = useProducts();
+  const store = useStoreSession();
   const { t, language } = useLanguage();
+  const canEdit = store.role !== "VIEWER";
   const [photoRefreshKey, setPhotoRefreshKey] = useState(0);
+  const [photoPreview, setPhotoPreview] = useState<string>();
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [editingPrice, setEditingPrice] = useState(false);
+  const [price, setPrice] = useState(String(product.priceKhr));
+  const [savingPrice, setSavingPrice] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const refreshDetail = async () => { await refresh(); setPhotoRefreshKey((current) => current + 1); };
   const category = categories.find((item) => item.id === product.categoryId);
+  useEffect(() => () => { if (photoPreview) URL.revokeObjectURL(photoPreview); }, [photoPreview]);
+  const changePhoto = async (file?: File) => {
+    if (!file) return;
+    setUploadingPhoto(true); setError(""); setNotice("");
+    try {
+      const prepared = await prepareProductImage(file);
+      setPhotoPreview(URL.createObjectURL(prepared.blob));
+      if (!store.demo && isSupabaseConfigured()) {
+        if (product.syncState !== "SYNCED") throw new Error(t("productSyncWaiting"));
+        const uploaded = await uploadProductPhoto(product.id, prepared);
+        setProductPhoto(product.id, uploaded.sha256, uploaded.version);
+      }
+      setNotice(t("photoUpdated"));
+    } catch (photoError) {
+      setPhotoPreview(undefined);
+      setError(photoError instanceof Error ? photoError.message : t("couldNotPreparePhoto"));
+    } finally { setUploadingPhoto(false); }
+  };
+  const startPriceEdit = () => { setPrice(String(product.priceKhr)); setEditingPrice(true); setError(""); setNotice(""); };
+  const savePrice = async () => {
+    const parsed = productDraftSchema.safeParse({ ...productToDraft(product), priceKhr: Number(price) });
+    if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? t("checkProduct")); return; }
+    if (parsed.data.priceKhr === product.priceKhr) { setEditingPrice(false); return; }
+    setSavingPrice(true); setError("");
+    try {
+      await saveProduct(parsed.data, product.id);
+      setEditingPrice(false); setNotice(t("priceUpdated"));
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : t("checkProduct"));
+    } finally { setSavingPrice(false); }
+  };
   return (
     <main className="screen detail-screen">
       <header className="subbar">
@@ -163,10 +206,31 @@ function Detail({ product, navigate }: { product: Product; navigate: (screen: Sc
         <div className="subbar-actions"><button className="icon-button" disabled={refreshing} onClick={() => void refreshDetail()} aria-label={t("refresh")}><RefreshCw className={refreshing ? "spinner" : ""} size={18} /></button><button className="text-button" onClick={() => navigate({ name: "form", productId: product.id })}>{t("edit")}</button></div>
       </header>
       <section className="detail-hero">
-        <ProductThumb product={product} large refreshKey={photoRefreshKey} />
+        {canEdit ? (
+          <label className={uploadingPhoto ? "detail-photo is-busy" : "detail-photo"} aria-label={t("changePhoto")}>
+            <ProductThumb product={product} large refreshKey={photoRefreshKey} photoOverride={photoPreview} />
+            <span className="detail-photo-badge">{uploadingPhoto ? <RefreshCw className="spinner" size={16} /> : <Camera size={16} />}</span>
+            <input type="file" accept="image/*" disabled={uploadingPhoto} onChange={(event) => { void changePhoto(event.target.files?.[0]); event.currentTarget.value = ""; }} />
+          </label>
+        ) : <ProductThumb product={product} large refreshKey={photoRefreshKey} />}
         <p>{categoryLabel(category, language) ?? t("uncategorized")}</p>
         <h1>{product.name}</h1>
-        <div className="price-card"><span>{t("sellingPrice")}</span><strong>{formatKhr(product.priceKhr)}</strong><small>{t("perItem")}</small></div>
+        {editingPrice ? (
+          <div className="price-card price-card--editing">
+            <span>{t("sellingPrice")}</span>
+            <div className="price-edit"><input type="number" inputMode="numeric" autoFocus value={price} onChange={(event) => setPrice(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void savePrice(); if (event.key === "Escape") setEditingPrice(false); }} /><b>៛</b></div>
+            <div className="price-edit-actions">
+              <button onClick={() => setEditingPrice(false)} disabled={savingPrice}><X size={16} /> {t("cancel")}</button>
+              <button className="is-primary" onClick={() => void savePrice()} disabled={savingPrice}>{savingPrice ? <RefreshCw className="spinner" size={16} /> : <Check size={16} />} {t("save")}</button>
+            </div>
+          </div>
+        ) : canEdit ? (
+          <button className="price-card price-card--button" onClick={startPriceEdit}><span>{t("sellingPrice")}</span><strong>{formatKhr(product.priceKhr)}</strong><small><Pencil size={11} /> {t("tapToEditPrice")}</small></button>
+        ) : (
+          <div className="price-card"><span>{t("sellingPrice")}</span><strong>{formatKhr(product.priceKhr)}</strong><small>{t("perItem")}</small></div>
+        )}
+        {error && <p className="form-error">{error}</p>}
+        {notice && !error && <p className="detail-notice"><Check size={14} /> {notice}</p>}
       </section>
       <section className="detail-facts">
         <div><span><Barcode size={17} /> {t("barcode")}</span><strong>{product.barcode ?? t("notAdded")}</strong></div>
@@ -235,18 +299,14 @@ function ProductForm({ product, barcode, categoryId, navigate }: { product?: Pro
         setSaving(false);
         return;
       }
-      const form = new FormData();
-      form.set("productId", saved.id); form.set("file", photo.blob, `${saved.id}.webp`);
-      form.set("width", String(photo.width)); form.set("height", String(photo.height)); form.set("sha256", photo.sha256);
-      const { data: upload, error: uploadError } = await getSupabaseClient().functions.invoke("upload-product-photo", { body: form });
-      if (uploadError) {
-        const context = await uploadError.context?.json?.().catch(() => null) as { error?: string } | null;
-        setError(t("photoWaiting", { error: context?.error ?? uploadError.message }));
+      try {
+        const uploaded = await uploadProductPhoto(saved.id, photo);
+        setProductPhoto(saved.id, uploaded.sha256, uploaded.version);
+      } catch (uploadError) {
+        setError(t("photoWaiting", { error: uploadError instanceof Error ? uploadError.message : t("couldNotPreparePhoto") }));
         setSaving(false);
         return;
       }
-      const uploadedPhoto = upload?.photo as { content_sha256?: string; version?: number } | undefined;
-      setProductPhoto(saved.id, uploadedPhoto?.content_sha256 ?? photo.sha256, uploadedPhoto?.version ?? 1);
     }
     setSaving(false);
     navigate({ name: "detail", productId: saved.id });
