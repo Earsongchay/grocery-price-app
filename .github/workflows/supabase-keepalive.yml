@@ -1,0 +1,32 @@
+name: Supabase keep-alive
+
+# Free-plan Supabase projects pause after 7 days without activity.
+# This runs a tiny read query every 3 days so the database stays awake.
+on:
+  schedule:
+    - cron: "0 3 */3 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Query Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY secrets must be set" >&2
+            exit 1
+          fi
+          # RLS hides rows from the anonymous role, so this returns [], but it
+          # still runs a real Postgres query, which counts as project activity.
+          curl --fail-with-body --silent --show-error \
+            --retry 3 --retry-delay 10 \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            "$SUPABASE_URL/rest/v1/categories?select=id&limit=1"
+          echo
