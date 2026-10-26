@@ -11,6 +11,7 @@ const kantumruyPro = Kantumruy_Pro({
 export const metadata: Metadata = {
   title: "Price Pocket",
   description: "A fast, offline-friendly grocery price catalog.",
+  appleWebApp: { capable: true, title: "Price Pocket", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
